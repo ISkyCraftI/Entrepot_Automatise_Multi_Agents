@@ -17,6 +17,8 @@ namespace Entrepot.Xpts
         [SerializeField] private float _pause = 1f;
         [Tooltip("Nombre maximal de navettes en mouvement en même temps (0 = toutes).")]
         [SerializeField] private int _maxBusy = 0;
+        [Tooltip("Régulation : nombre maximal de bacs hors du stock (navettes, élévateurs, convoyeurs, postes). 0 = sans limite.")]
+        [SerializeField] private int _maxInTransit = 32;
 
         private StockManager _stock;
         private ShuttleAgent[] _shuttles;
@@ -37,12 +39,14 @@ namespace Entrepot.Xpts
             if (!_active || _stock == null || _stock.Model == null) return;
             int busy = 0;
             foreach (var s in _shuttles) if (!s.IsIdle) busy++;
+            if (_maxInTransit > 0 && _stock.InTransitCount + busy >= _maxInTransit) return;
 
             foreach (var s in _shuttles)
             {
                 if (!s.IsIdle || s.Aisle < 0 || s.Level < 0) continue;
                 if (_maxBusy > 0 && busy >= _maxBusy) return;
                 if (_nextOrder.TryGetValue(s, out float t) && Time.time < t) continue;
+                if (_maxInTransit > 0 && _stock.InTransitCount + busy >= _maxInTransit) return;
                 if (TryPick(s, out var slot) && s.Retrieve(slot)) busy++;
                 _nextOrder[s] = Time.time + _pause;
             }

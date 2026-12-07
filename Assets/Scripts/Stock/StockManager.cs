@@ -89,6 +89,7 @@ namespace Entrepot.Stock
             var go = Instantiate(prefab, _layout.SlotPosition(a), prefab.transform.rotation, parent);
             go.name = $"Bac_{id}";
             _inTransit[go] = id;
+            _origin[go] = a;
             return go;
         }
 
@@ -98,6 +99,7 @@ namespace Entrepot.Stock
             if (!_inTransit.TryGetValue(go, out int id)) throw new System.ArgumentException($"{go.name} n'est pas un bac en transit.");
             Model.Place(a, id);
             _inTransit.Remove(go);
+            _origin.Remove(go);
             if (Application.isPlaying) Destroy(go); else DestroyImmediate(go);
         }
 
@@ -111,8 +113,41 @@ namespace Entrepot.Stock
         public void Ship(GameObject go)
         {
             if (!_inTransit.Remove(go)) throw new System.ArgumentException($"{go.name} n'est pas un bac en transit.");
+            _origin.Remove(go);
             ShippedCount++;
             if (Application.isPlaying) Destroy(go); else DestroyImmediate(go);
+        }
+
+        private readonly Dictionary<GameObject, SlotAddress> _origin = new Dictionary<GameObject, SlotAddress>();
+
+        /// <summary>Nombre de bacs sortis de la matrice et pas encore rangés (KPI, régulation du flux).</summary>
+        public int InTransitCount => _inTransit.Count;
+
+        /// <summary>Nombre de bacs remis en stock depuis le début (KPI).</summary>
+        public int ReturnedCount { get; private set; }
+
+        /// <summary>Données du bac porté par un GameObject en transit (null si inconnu).</summary>
+        public Bin GetTransitBin(GameObject go) => Model.GetBin(GetTransitBinId(go));
+
+        /// <summary>
+        /// Remet un bac en transit dans le stock (téléportation provisoire, en attendant le convoyeur de retour) :
+        /// à sa place d'origine si elle est libre, sinon à la première place libre de la même allée.
+        /// </summary>
+        public bool ReturnToStock(GameObject go)
+        {
+            if (!_inTransit.ContainsKey(go)) return false;
+            if (!_origin.TryGetValue(go, out var a) || !Model.IsEmpty(a))
+            {
+                int aisle = _origin.TryGetValue(go, out var o) ? o.Aisle : 0;
+                int start = Model.LevelStart(aisle, 0), end = Model.LevelStart(aisle, Model.Levels - 1) + Model.SlotsPerLevel;
+                bool found = false;
+                for (int i = start; i < end && !found; i++)
+                    if (Model.GetBinIdAt(i) == 0) { a = Model.Address(i); found = true; }
+                if (!found) return false;
+            }
+            PutAway(go, a);
+            ReturnedCount++;
+            return true;
         }
     }
 }

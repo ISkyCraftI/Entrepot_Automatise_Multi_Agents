@@ -1,0 +1,11 @@
+Poste de préparation optimisé
+
+La table opérateur passe de 0,80 m à 1.175 m et de 11 à 16 rouleaux.
+Elle relie les voies adjacentes d’entrée et de sortie des cartons à 0,80 m.
+Même géométrie étendue avant et après simplification des maillages :
+8838 → 6870 triangles (22.3 % de réduction).
+FBX de la version précédente : 273548 octets. Nouveau FBX : 266140 octets.
+219 rouleaux simplifiés. Leur enveloppe, leurs axes et les positions des ports sont conservés.
+Sortie des cartons sur la voie centrale à gauche, rouleaux et port à 0,80 m.
+Axes FBX Forward −Z / Up +Y, 1 unité = 1 m.
+Géométrie, pivots, axes et matériaux vérifiés par réimport dans Blender.

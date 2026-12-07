@@ -47,6 +47,8 @@ namespace Entrepot.Xpts
         [SerializeField] private float _conveyorSpeed = 0.5f;
         [Tooltip("Distance parcourue par le bac avant de libérer la nacelle (longueur d'une nacelle).")]
         [SerializeField] private float _clearDistance = 0.85f;
+        [Tooltip("Écart minimal entre deux bacs sur un convoyeur de sortie (m).")]
+        [SerializeField] private float _binSpacing = 0.7f;
 
         public int Aisle { get; private set; } = -1;
         public IReadOnlyList<Nacelle> Nacelles => _nacelles;
@@ -142,18 +144,28 @@ namespace Entrepot.Xpts
                 }
             }
 
-            // Bacs sur le convoyeur de sortie : ils roulent vers −x puis quittent l'entrepôt.
-            for (int i = _rolling.Count - 1; i >= 0; i--)
+            // Bacs sur le convoyeur de sortie : ils roulent vers −x (en file, sans se chevaucher), puis passent
+            // sur la ligne principale du réseau de convoyage. Sans réseau, ils quittent l'entrepôt.
+            for (int i = 0; i < _rolling.Count; i++)
             {
                 var bin = _rolling[i];
-                if (bin == null) { _rolling.RemoveAt(i); continue; }
-                bin.transform.position += Vector3.left * (_conveyorSpeed * dt);
-                if (bin.transform.position.x <= _exitEndX)
+                if (bin == null) { _rolling.RemoveAt(i--); continue; }
+                var p = bin.transform.position;
+                float x = Mathf.Max(p.x - _conveyorSpeed * dt, _exitEndX);
+                foreach (var other in _rolling)
                 {
-                    _rolling.RemoveAt(i);
-                    foreach (var n in _nacelles) if (n.Bin == bin) { n.Bin = null; n.State = NacelleState.Free; }
-                    if (_stock != null) _stock.Ship(bin); else Destroy(bin);
+                    if (other == null || other == bin) continue;
+                    var q = other.transform.position;
+                    if (Mathf.Abs(q.z - p.z) < 0.2f && q.x < p.x) x = Mathf.Max(x, q.x + _binSpacing);
                 }
+                bin.transform.position = new Vector3(Mathf.Min(x, p.x), p.y, p.z);
+                if (bin.transform.position.x > _exitEndX + 1e-3f) continue;
+
+                var net = Entrepot.Convoyage.ConveyorNetwork.Instance;
+                if (net != null && !net.AcceptFromLift(bin)) continue; // ligne pleine : le bac attend en bout
+                _rolling.RemoveAt(i--);
+                foreach (var n in _nacelles) if (n.Bin == bin) { n.Bin = null; n.State = NacelleState.Free; }
+                if (net == null) { if (_stock != null) _stock.Ship(bin); else Destroy(bin); }
             }
         }
     }

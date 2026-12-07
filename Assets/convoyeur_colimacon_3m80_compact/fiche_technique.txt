@@ -1,0 +1,16 @@
+Convoyeur à tapis en colimaçon
+
+Descente de 3,80 m sur 1,5 tour. Origine centrée au sol.
+Encombrement approximatif (X × Y × Z) : 5,33 × 4,73 × 4,74 m.
+Tapis utile : 0,90 m dans la spirale, 0,55 m aux raccords. Trajet : 20,41 m.
+Pente maximale sur l’axe du tapis : 13,13°. Rayon de l’axe : 1,85 m.
+Les deux tronçons d’extrémité sont horizontaux et mesurent 1,30 m.
+
+Raccords (coordonnées monde Blender, en mètres)
+Port_Entree_Haut  = ( 1,85 / −1,30 / 4,60), flux vers +Y.
+Port_Sortie_Bas   = (−1,85 / −1,30 / 0,80), flux vers −Y.
+Les flèches des ports suivent le sens du flux en +Z local Blender (+Y local FBX).
+
+FBX exporté à l’échelle métrique, avant −Z, haut +Y. 6 824 triangles.
+Le FBX a été réimporté dans Blender pour vérifier géométrie, matériaux et raccords.
+La trajectoire CSV est donnée dans le repère Blender. Les cartons de l’aperçu sont des références.

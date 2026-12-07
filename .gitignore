@@ -112,3 +112,8 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Pack "Unity Factory Scene" (1,7 Go, usage local uniquement).
+# Copier les éléments utiles dans un dossier suivi avant de les référencer dans une scène poussée.
+/[Aa]ssets/UnityFactorySceneHDRP/
+/[Aa]ssets/UnityFactorySceneHDRP.meta
