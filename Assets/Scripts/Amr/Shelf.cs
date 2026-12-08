@@ -99,6 +99,9 @@ namespace Entrepot.Amr
             return null;
         }
 
+        /// <summary>Nombre de cartons qui contiennent au moins un produit du type demandé.</summary>
+        public int CountCartons(ProductType type) => _cartons.Count(c => c != null && c.Products.Any(p => p.Type == type));
+
         public bool Contains(ProductType type) => _cartons.Any(c => c != null && c.Products.Any(p => p.Type == type));
 
         /// <summary>Obstacle NavMesh : creuse la NavMesh quand l'étagère est posée et libre.</summary>

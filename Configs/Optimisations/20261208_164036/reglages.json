@@ -1,0 +1,13 @@
+{
+    "cartonsParHeureCible": 120,
+    "vitesse": 0,
+    "dureeEssaiMinutes": 8.0,
+    "miseEnRouteSecondes": 60.0,
+    "nbEssais": 4,
+    "objectif": 0,
+    "varierHumains": true,
+    "varierRobotsLignes": true,
+    "varierStrategies": true,
+    "varierVitesses": true,
+    "tolerance": 0.949999988079071
+}

@@ -3,31 +3,45 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Entrepot.Convoyage;
+using Entrepot.Humains;
 using Entrepot.Modele;
+using Entrepot.Simulation;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace Entrepot.Amr
 {
+    /// <summary>Demande de prélèvement au comptoir de rendu : l'étagère est (ou sera) sur <see cref="Slot"/>.</summary>
+    public sealed class ShippingRequest
+    {
+        public ShelfSlot Slot;
+        public Shelf Shelf;
+        public ReturnCounter Counter;
+        public ProductType Type;
+        public OperatorZone ClaimedBy;
+        public bool Done, Picked;
+    }
+
     /// <summary>
     /// Ordonnanceur de la zone robots (diagramme : Scheduler).
     /// <list type="bullet">
-    /// <item>Chargement : un emplacement de chargement vide reçoit une étagère vide (robot) ; un opérateur y range
-    /// les cartons du carrousel ; une étagère pleine part au stockage (robot).</item>
-    /// <item>Commandes (« THREAD HANDLES ORDER ») : une coroutine traite la file des commandes une par une.
-    /// Pour chaque produit, un robot amène au poste d'expédition une étagère qui le contient, un opérateur prend
-    /// le carton, puis un robot ramène l'étagère au stockage.</item>
+    /// <item>Robots : une étagère vide va sur chaque emplacement de chargement libre ; une étagère pleine part au stockage.</item>
+    /// <item>Humains : modèle « pull ». Un opérateur libre demande une tâche (<see cref="TryClaim"/>) pour son rôle
+    /// principal, puis secondaire.</item>
+    /// <item>Commandes (« THREAD HANDLES ORDER ») : une coroutine par comptoir de rendu. Pour chaque produit, un robot
+    /// amène une étagère qui le contient devant le comptoir, un opérateur prend le carton, puis un robot ramène l'étagère.</item>
     /// </list>
-    /// Les API de Unity ne sont utilisables que sur le thread principal : la « thread » est une coroutine.
+    /// Les API de Unity ne sont utilisables que sur le thread principal : les « threads » sont des coroutines.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class Scheduler : MonoBehaviour
     {
+        public static Scheduler Instance { get; private set; }
+
         [SerializeField] private ConveyorLine _carousel;
-        [SerializeField] private ShelfSlot _expedition;
-        [SerializeField] private Transform _expeditionTable;
         [Header("Commandes")]
         [SerializeField] private float _orderInterval = 25f;
-        [SerializeField] private int _maxPendingOrders = 6;
+        [SerializeField] private int _maxPendingOrders = 8;
         [SerializeField] private Vector2Int _productsPerOrder = new Vector2Int(1, 2);
         [SerializeField] private int _seed = 5;
         [SerializeField] private bool _showPanel = true;
@@ -36,15 +50,49 @@ namespace Entrepot.Amr
         public List<Order> orders = new List<Order>();
 
         public int OrdersDone { get; private set; }
-        public float AverageLeadTime { get; private set; }
+        public int OrdersCreated => _nextOrderId - 1;
 
-        private Turtle[] _robots;
-        private OperatorZone[] _operators;
-        private ShelfSlot[] _slots;
-        private Shelf[] _shelves;
+        [Header("Stratégies")]
+        public RangementStrategy Rangement = RangementStrategy.PlusRemplieDAbord;
+        public ExpeditionStrategy Expedition = ExpeditionStrategy.UnCartonParProduit;
+        public RobotStrategy RobotChoice = RobotStrategy.PlusProche;
+
+        public IReadOnlyList<Turtle> Robots => _robots;
+        public IReadOnlyList<OperatorZone> Operators => _operators;
+        public IReadOnlyList<ReturnCounter> Counters => _counters;
+        public IReadOnlyList<Shelf> Shelves => _shelves;
+        public bool ShowPanel { get => _showPanel; set => _showPanel = value; }
+
+        /// <summary>Applique une configuration de simulation (appelé par le générateur de site, avant Start).</summary>
+        public void Configure(SimConfig c, bool maxThroughput)
+        {
+            _productsPerOrder = new Vector2Int(c.produitsParCommandeMin, c.produitsParCommandeMax);
+            _seed = c.seed;
+            Rangement = c.rangement; Expedition = c.expedition; RobotChoice = c.choixRobot;
+            int places = c.nbComptoirs * c.nbEtageresParComptoir;
+            // Débit maximal : la demande n'est jamais le facteur limitant (file de commandes toujours pleine).
+            _orderInterval = maxThroughput ? 1f : c.IntervalleCommandes;
+            _maxPendingOrders = maxThroughput ? places * 2 + 2 : Mathf.Max(8, places * 2);
+        }
+
+        private readonly HashSet<Shelf> _parked = new HashSet<Shelf>();
+        private readonly Dictionary<Shelf, float> _parkTime = new Dictionary<Shelf, float>();
+        private bool Lot => Expedition == ExpeditionStrategy.LotParEtagere;
+        public float AverageLeadTime { get; private set; }
+        public ConveyorLine Carousel { get => _carousel; set => _carousel = value; }
+
+        private Turtle[] _robots = Array.Empty<Turtle>();
+        private OperatorZone[] _operators = Array.Empty<OperatorZone>();
+        private ShelfSlot[] _slots = Array.Empty<ShelfSlot>();
+        private Shelf[] _shelves = Array.Empty<Shelf>();
+        private ReturnCounter[] _counters = Array.Empty<ReturnCounter>();
+        private readonly List<ShippingRequest> _requests = new List<ShippingRequest>();
         private System.Random _rng;
         private int _nextOrderId = 1;
         private float _dispatchTimer;
+        private int _loadingInProgress;
+
+        private void Awake() => Instance = this;
 
         private void Start()
         {
@@ -53,28 +101,26 @@ namespace Entrepot.Amr
             _operators = FindObjectsByType<OperatorZone>();
             _slots = FindObjectsByType<ShelfSlot>();
             _shelves = FindObjectsByType<Shelf>();
-            // Chaque étagère occupe l'emplacement le plus proche (à 0,8 m près).
-            foreach (var sh in _shelves)
+            _counters = FindObjectsByType<ReturnCounter>();
+            // Une étagère sans emplacement prend l'emplacement libre le plus proche (à 0,8 m près).
+            foreach (var sh in _shelves.Where(s => s.Slot == null))
             {
-                ShelfSlot best = null; float bd = 0.8f;
-                foreach (var sl in _slots)
-                {
-                    if (sl.Occupant != null) continue;
-                    float d = Flat(sl.transform.position - sh.transform.position).magnitude;
-                    if (d < bd) { bd = d; best = sl; }
-                }
-                if (best != null) { best.Occupant = sh; sh.Slot = best; }
+                var best = _slots.Where(sl => sl.Occupant == null).OrderBy(sl => Flat(sl.transform.position - sh.transform.position).sqrMagnitude).FirstOrDefault();
+                if (best != null && Flat(best.transform.position - sh.transform.position).magnitude < 0.8f) { best.Occupant = sh; sh.Slot = best; }
             }
             StartCoroutine(GenerateOrders());
-            StartCoroutine(HandleOrders());
+            foreach (var c in _counters) StartCoroutine(CounterLoop(c));
+            if (Lot) StartCoroutine(ParkingLoop());
         }
 
         private static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
 
-        // ------------------------------------------------------------------ chargement
+        // ------------------------------------------------------------------ robots : chargement / stockage
 
         private void Update()
         {
+            if (Keyboard.current != null && Keyboard.current.sKey.wasPressedThisFrame) Turtle.SafetyEnabled = !Turtle.SafetyEnabled;
+            if (Keyboard.current != null && Keyboard.current.pKey.wasPressedThisFrame) _showPanel = !_showPanel;
             _dispatchTimer -= Time.deltaTime;
             if (_dispatchTimer > 0f) return;
             _dispatchTimer = 0.5f;
@@ -85,27 +131,27 @@ namespace Entrepot.Amr
                 var occ = slot.Occupant;
                 if (occ == null && !slot.Reserved)
                 {
-                    // Amener une étagère vide.
                     var empty = Nearest(_shelves.Where(s => s.IsAvailable && s.IsEmpty && s.Slot != null && s.Slot.Kind == ShelfSlot.SlotKind.Stockage), slot.transform.position);
                     if (empty != null) AssignRobot(empty, slot);
                 }
                 else if (occ != null && occ.IsFull && occ.IsAvailable && !slot.Staffed)
                 {
-                    // Ranger l'étagère pleine.
                     var dest = Nearest(_slots.Where(s => s.Kind == ShelfSlot.SlotKind.Stockage && s.IsFree), slot.transform.position);
                     if (dest != null) AssignRobot(occ, dest);
-                }
-                else if (occ != null && !occ.IsFull && occ.Carrier == null && !occ.Reserved && !slot.Staffed && _carousel != null && _carousel.Count > 0)
-                {
-                    var op = Nearest(_operators.Where(o => !o.Busy), slot.transform.position);
-                    if (op != null && op.StartLoading(slot, _carousel, null)) slot.Staffed = true;
                 }
             }
         }
 
         private bool AssignRobot(Shelf shelf, ShelfSlot dest, Action<Turtle> done = null)
         {
-            var robot = Nearest(_robots.Where(r => r.IsAvailable), shelf.transform.position);
+            Turtle robot;
+            if (RobotChoice == RobotStrategy.MeilleureBatterie)
+                robot = _robots.Where(r => r.IsAvailable)
+                               .OrderByDescending(r => Mathf.Round(r.batterie / 10f))          // par tranches de 10 %
+                               .ThenBy(r => Flat(r.transform.position - shelf.transform.position).sqrMagnitude)
+                               .FirstOrDefault();
+            else
+                robot = Nearest(_robots.Where(r => r.IsAvailable), shelf.transform.position);
             return robot != null && robot.Assign(shelf, dest, done);
         }
 
@@ -118,6 +164,55 @@ namespace Entrepot.Amr
                 if (d < bd) { bd = d; best = it; }
             }
             return best;
+        }
+
+        // ------------------------------------------------------------------ humains : tâches à la demande
+
+        /// <summary>Un opérateur libre demande une tâche pour <paramref name="role"/>. true = une tâche a démarré.</summary>
+        public bool TryClaim(HumanRole role, OperatorZone op)
+        {
+            switch (role)
+            {
+                case HumanRole.Chargement:
+                {
+                    if (_carousel == null || _carousel.Count <= _loadingInProgress) return false;
+                    var free = _slots.Where(s => s.Kind == ShelfSlot.SlotKind.Chargement && !s.Staffed && s.Occupant != null
+                                                 && !s.Occupant.IsFull && s.Occupant.Carrier == null && !s.Occupant.Reserved);
+                    float Dist(ShelfSlot s) => Flat(s.transform.position - op.transform.position).sqrMagnitude;
+                    ShelfSlot slot;
+                    switch (Rangement)
+                    {
+                        case RangementStrategy.PlusProche:   // le moins de marche
+                            slot = free.OrderBy(Dist).FirstOrDefault(); break;
+                        case RangementStrategy.Equilibre:    // toutes les étagères se remplissent au même rythme
+                            slot = free.OrderBy(s => s.Occupant.CartonCount).ThenBy(Dist).FirstOrDefault(); break;
+                        default:                             // la plus avancée d'abord : elle part plus vite au stockage
+                            slot = free.OrderByDescending(s => s.Occupant.CartonCount).ThenBy(Dist).FirstOrDefault(); break;
+                    }
+                    if (slot == null) return false;
+                    slot.Staffed = true;
+                    _loadingInProgress++;
+                    if (op.StartLoading(slot, _carousel, _ => _loadingInProgress--)) return true;
+                    slot.Staffed = false; _loadingInProgress--;
+                    return false;
+                }
+                case HumanRole.Expedition:
+                {
+                    ShippingRequest best = null; float bd = float.MaxValue;
+                    foreach (var r in _requests)
+                    {
+                        if (r.Done || r.ClaimedBy != null) continue;
+                        float d = Flat(r.Slot.transform.position - op.transform.position).sqrMagnitude;
+                        if (d < bd) { bd = d; best = r; }
+                    }
+                    if (best == null) return false;
+                    best.ClaimedBy = op;
+                    if (op.StartShipping(best, null)) return true;
+                    best.ClaimedBy = null;
+                    return false;
+                }
+            }
+            return false;
         }
 
         // ------------------------------------------------------------------ commandes
@@ -136,71 +231,135 @@ namespace Entrepot.Amr
             }
         }
 
-        /// <summary>« THREAD HANDLES ORDER() » : traite les commandes l'une après l'autre.</summary>
-        private IEnumerator HandleOrders()
+        /// <summary>« THREAD HANDLES ORDER() » : un comptoir traite ses commandes l'une après l'autre.</summary>
+        private IEnumerator CounterLoop(ReturnCounter counter)
         {
             while (true)
             {
-                var order = orders.FirstOrDefault(o => o.State == OrderState.EnAttente && CanServe(o));
-                if (order == null || _expedition == null) { yield return new WaitForSeconds(1f); continue; }
+                // En mode « lot », on sert d'abord les commandes que les étagères déjà au comptoir peuvent satisfaire.
+                var order = orders.Where(o => o.State == OrderState.EnAttente && CanServe(o, counter))
+                                  .OrderByDescending(o => Lot ? o.OrderedProducts.Count(p => ParkedWith(counter, p.Type) != null) : 0)
+                                  .FirstOrDefault();
+                if (order == null) { counter.Status = "libre"; yield return new WaitForSeconds(1f); continue; }
                 order.State = OrderState.EnCours;
-                foreach (var product in order.OrderedProducts)
-                {
-                    // 1) un robot amène une étagère qui contient le produit au poste d'expédition
-                    Shelf shelf = null;
-                    while (shelf == null)
-                    {
-                        shelf = Nearest(_shelves.Where(s => s.IsAvailable && s.Slot != null && s.Slot.Kind == ShelfSlot.SlotKind.Stockage && s.Contains(product.Type)), _expedition.transform.position);
-                        if (shelf == null || !_expedition.IsFree || !AssignRobot(shelf, _expedition)) { shelf = null; yield return new WaitForSeconds(1f); }
-                    }
-                    // 2) un opérateur prend le carton
-                    bool picked = false, finished = false;
-                    while (!finished)
-                    {
-                        var op = Nearest(_operators.Where(o => !o.Busy), _expedition.transform.position);
-                        if (op != null && op.StartShipping(_expedition, product.Type, _expeditionTable, (o, ok) => { picked = ok; finished = true; })) break;
-                        yield return new WaitForSeconds(1f);
-                    }
-                    while (!finished) yield return null;
-                    // 3) un robot ramène l'étagère au stockage
-                    var back = shelf;
-                    while (back.Slot == _expedition)
-                    {
-                        if (back.IsAvailable)
-                        {
-                            var dest = Nearest(_slots.Where(s => s.Kind == ShelfSlot.SlotKind.Stockage && s.IsFree), _expedition.transform.position);
-                            if (dest != null && AssignRobot(back, dest)) break;
-                        }
-                        yield return new WaitForSeconds(1f);
-                    }
-                    if (picked) product.Sku = -1;
-                }
+                counter.Status = "commande " + order.Id;
+                int running = order.OrderedProducts.Count;
+                foreach (var product in order.OrderedProducts) StartCoroutine(ServeProduct(counter, product, () => running--));
+                while (running > 0) yield return null;
                 order.State = OrderState.Terminee;
                 order.CompletedAt = Time.time;
                 OrdersDone++;
+                counter.OrdersDone++;
                 AverageLeadTime += ((order.CompletedAt - order.CreatedAt) - AverageLeadTime) / OrdersDone;
             }
         }
 
-        private bool CanServe(Order o) =>
-            o.OrderedProducts.All(p => _shelves.Any(s => s.Slot != null && s.Slot.Kind == ShelfSlot.SlotKind.Stockage && s.Contains(p.Type)));
+        private IEnumerator ServeProduct(ReturnCounter counter, Product product, Action done)
+        {
+            // 1) un robot amène devant le comptoir une étagère qui contient le produit
+            Shelf shelf = null; ShelfSlot slot = null;
+            while (true)
+            {
+                if (Lot && (shelf = ParkedWith(counter, product.Type)) != null) { slot = shelf.Slot; _parkTime[shelf] = Time.time; break; }
+                slot = counter.Slots.FirstOrDefault(s => s.IsFree);
+                shelf = slot == null ? null : Nearest(_shelves.Where(s => s.IsAvailable && s.Slot != null && s.Slot.Kind == ShelfSlot.SlotKind.Stockage && s.Contains(product.Type)), slot.transform.position);
+                if (slot != null && shelf != null && AssignRobot(shelf, slot)) break;
+                yield return new WaitForSeconds(1f);
+            }
+            // 2) un opérateur (rôle expédition) prend le carton — il peut partir avant l'arrivée du robot
+            var req = new ShippingRequest { Slot = slot, Shelf = shelf, Counter = counter, Type = product.Type };
+            _requests.Add(req);
+            while (!req.Done) yield return null;
+            _requests.Remove(req);
+            if (req.Picked) product.Sku = -1;
+            // 3) un robot ramène l'étagère au stockage. En mode « lot », elle reste au comptoir si elle sert encore.
+            if (Lot && shelf.Slot == slot)
+            {
+                if (_requests.Any(r => r.Shelf == shelf && !r.Done)) { done(); yield break; }   // un autre produit l'utilise
+                if (Useful(shelf)) { _parked.Add(shelf); _parkTime[shelf] = Time.time; done(); yield break; }
+            }
+            _parked.Remove(shelf);
+            while (shelf.Slot == slot)
+            {
+                if (shelf.IsAvailable)
+                {
+                    var dest = Nearest(_slots.Where(s => s.Kind == ShelfSlot.SlotKind.Stockage && s.IsFree), slot.transform.position);
+                    if (dest != null && AssignRobot(shelf, dest)) break;
+                }
+                yield return new WaitForSeconds(1f);
+            }
+            done();
+        }
 
-        // ------------------------------------------------------------------ panneau de suivi
+        private bool CanServe(Order o, ReturnCounter counter) =>
+            o.OrderedProducts.All(p => (Lot && ParkedWith(counter, p.Type) != null) ||
+                                       _shelves.Any(s => s.IsAvailable && s.Slot != null && s.Slot.Kind == ShelfSlot.SlotKind.Stockage && s.Contains(p.Type)));
+
+        /// <summary>Étagère garée devant ce comptoir qui a encore un carton libre du type demandé.</summary>
+        private Shelf ParkedWith(ReturnCounter counter, ProductType type)
+        {
+            foreach (var s in counter.Slots)
+            {
+                var sh = s.Occupant;
+                if (sh == null || !_parked.Contains(sh) || sh.Carrier != null || sh.Reserved || sh.Slot != s) continue;
+                int taken = _requests.Count(r => r.Shelf == sh && !r.Done && r.Type == type);
+                if (sh.CountCartons(type) > taken) return sh;
+            }
+            return null;
+        }
+
+        /// <summary>Une commande en attente a besoin d'un produit que l'étagère contient.</summary>
+        private bool Useful(Shelf sh) =>
+            !sh.IsEmpty && orders.Any(o => o.State == OrderState.EnAttente && o.OrderedProducts.Any(p => sh.Contains(p.Type)));
+
+        /// <summary>Mode « lot » : renvoie au stockage les étagères garées qui ne servent plus, ou qui bloquent le comptoir trop longtemps.</summary>
+        private IEnumerator ParkingLoop()
+        {
+            var wait = new WaitForSeconds(2f);
+            while (true)
+            {
+                yield return wait;
+                foreach (var sh in _parked.ToList())
+                {
+                    if (sh.Slot == null || sh.Slot.Kind != ShelfSlot.SlotKind.Expedition) { _parked.Remove(sh); continue; }
+                    if (_requests.Any(r => r.Shelf == sh && !r.Done)) { _parkTime[sh] = Time.time; continue; }
+                    float idle = Time.time - _parkTime[sh];
+                    bool counterFull = !sh.Slot.Counter.Slots.Any(s => s.IsFree);
+                    if (Useful(sh) && idle < 40f && !(counterFull && idle > 8f)) continue;
+                    if (!sh.IsAvailable) continue;
+                    var dest = Nearest(_slots.Where(s => s.Kind == ShelfSlot.SlotKind.Stockage && s.IsFree), sh.transform.position);
+                    if (dest != null && AssignRobot(sh, dest)) _parked.Remove(sh);
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------ panneau de suivi (P : afficher/masquer, S : sécurité)
 
         private void OnGUI()
         {
-            if (!_showPanel || _robots == null) return;
-            GUILayout.BeginArea(new Rect(10, 10, 360, 420), GUI.skin.box);
-            GUILayout.Label($"<b>Scheduler</b>  commandes terminées : {OrdersDone}  (délai moyen {AverageLeadTime:F0} s)", Rich());
-            foreach (var o in orders.Where(o => o.State != OrderState.Terminee).Take(6)) GUILayout.Label(o.ToString());
-            GUILayout.Label($"Carrousel : {(_carousel != null ? _carousel.Count : 0)} cartons", Rich());
-            foreach (var r in _robots) GUILayout.Label($"{r.name} : {r.CurrentState}  batterie {r.batterie:F0} %");
-            foreach (var op in _operators) GUILayout.Label($"{op.name} : {(op.Busy ? op.CurrentTask : "aléatoire")}");
-            int stocked = _shelves.Count(s => s.Slot != null && s.Slot.Kind == ShelfSlot.SlotKind.Stockage && !s.IsEmpty);
-            GUILayout.Label($"Étagères avec cartons au stockage : {stocked}");
+            if (!_showPanel) return;
+            var rich = new GUIStyle(GUI.skin.label) { richText = true, fontSize = 11, margin = new RectOffset(2, 2, 0, 0), padding = new RectOffset(2, 2, 0, 0) };
+            GUILayout.BeginArea(new Rect(8, 40, 400, Screen.height - 48));
+            GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.Label($"<b>Sécurité robots</b> : {(Turtle.SafetyEnabled ? "<color=lime>ACTIVE</color>" : "<color=red>DÉSACTIVÉE</color>")} (S)    panneau (P)", rich);
+            GUILayout.Label($"<b>Accidents</b> : {AccidentRegistry.Total}   gravité totale {AccidentRegistry.GravityTotal}   max {AccidentRegistry.GravityMax}/10", rich);
+            foreach (var a in AccidentRegistry.Log.Skip(Math.Max(0, AccidentRegistry.Total - 3))) GUILayout.Label("   " + a, rich);
+            GUILayout.Label($"<b>Commandes</b> : {OrdersDone} terminées (délai moyen {AverageLeadTime:F0} s), {orders.Count(o => o.State == OrderState.EnAttente)} en attente", rich);
+            GUILayout.Label("   " + string.Join("   ", _counters.Select(c => $"{c.name} : {c.Status}")), rich);
+            GUILayout.Label($"<b>Carrousel</b> : {(_carousel != null ? _carousel.Count : 0)} cartons   <b>Stockage</b> : {_shelves.Count(s => s.Slot != null && s.Slot.Kind == ShelfSlot.SlotKind.Stockage && !s.IsEmpty)} étagères avec cartons", rich);
+            GUILayout.Label("<b>Robots</b>", rich);
+            foreach (var r in _robots) GUILayout.Label($"   {r.name} : {r.CurrentState}{(r.YieldingToHuman ? " <color=orange>(cède)</color>" : "")}  {r.batterie:F0} %", rich);
+            GUILayout.Label("<b>Humains</b> [principal / secondaire]", rich);
+            foreach (var op in _operators)
+            {
+                var h = op.GetComponent<HumanAgent>();
+                string state = h != null && h.IsDown ? "<color=red>À TERRE</color>" : op.Busy ? op.CurrentTask + (op.OnSecondaryRole ? " (2nd)" : "") : "aléatoire";
+                GUILayout.Label($"   {op.name} [{Short(op.PrimaryRole)}/{Short(op.SecondaryRole)}] : {state}", rich);
+            }
+            GUILayout.EndVertical();
             GUILayout.EndArea();
         }
 
-        private static GUIStyle Rich() => new GUIStyle(GUI.skin.label) { richText = true };
+        private static string Short(HumanRole r) => r == HumanRole.Chargement ? "Charg." : "Expé.";
     }
 }

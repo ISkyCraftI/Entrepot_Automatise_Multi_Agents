@@ -29,6 +29,11 @@ namespace Entrepot.Preparation
         [SerializeField] private int _seed = 11;
 
         public int Index { get; set; } = -1;
+        /// <summary>Ligne ouverte : elle reçoit des bacs. Une ligne fermée n'a pas de préparateur.</summary>
+        public bool IsOpen { get; set; } = true;
+        public float PickTime { get => _pickTime; set => _pickTime = value; }
+        public int CartonCapacity { get => _cartonCapacity; set => _cartonCapacity = value; }
+        public Animator Operator { get => _operator; set => _operator = value; }
         public State CurrentState { get; private set; } = State.WaitingLoads;
         public int PicksDone { get; private set; }
         public int CartonsDone { get; private set; }

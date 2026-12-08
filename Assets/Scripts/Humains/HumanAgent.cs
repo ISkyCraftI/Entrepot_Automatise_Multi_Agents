@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -32,6 +34,56 @@ namespace Entrepot.Humains
         private System.Random _rng;
         private bool _controlled;
 
+        /// <summary>Tous les humains actifs (utilisé par les robots pour la sécurité).</summary>
+        public static readonly List<HumanAgent> All = new List<HumanAgent>();
+        private bool _down;
+        private Vector3 _lastDest;
+        private Object _lastHitBy;
+        private float _lastHitTime = -99f;
+
+        /// <summary>L'humain est à terre après un choc.</summary>
+        public bool IsDown => _down;
+        public Vector3 Velocity => _agent != null && _agent.isOnNavMesh ? _agent.velocity : Vector3.zero;
+        public int TimesHit { get; private set; }
+        public bool RecentlyHitBy(Object robot) => _lastHitBy == robot && Time.time - _lastHitTime < 6f;
+
+        private void OnEnable() { if (!All.Contains(this)) All.Add(this); }
+        private void OnDisable() => All.Remove(this);
+
+        /// <summary>Choc avec un robot : l'humain tombe dans la direction <paramref name="dir"/>, reste à terre puis se relève.</summary>
+        public void Knockdown(Object robot, Vector3 dir, int gravity)
+        {
+            _lastHitBy = robot; _lastHitTime = Time.time; TimesHit++;
+            if (!_down) StartCoroutine(Fall(dir, 3f + 0.6f * gravity));
+        }
+
+        private IEnumerator Fall(Vector3 dir, float groundTime)
+        {
+            _down = true;
+            _agent.isStopped = true;
+            _agent.updatePosition = false;
+            _agent.updateRotation = false;
+            _agent.updateUpAxis = false;   // sinon l'agent remet le corps à la verticale
+            if (_animator != null) _animator.enabled = false;
+            dir.y = 0f; if (dir.sqrMagnitude < 1e-4f) dir = transform.forward;
+            dir.Normalize();
+            var standing = Quaternion.LookRotation(-dir, Vector3.up);                    // face au robot
+            var lying = Quaternion.AngleAxis(-90f, Vector3.Cross(Vector3.up, dir)) * standing;
+            for (float t = 0f; t < 0.35f; t += Time.deltaTime) { transform.rotation = Quaternion.Slerp(standing, lying, t / 0.35f); yield return null; }
+            transform.rotation = lying;
+            yield return new WaitForSeconds(groundTime);
+            for (float t = 0f; t < 0.8f; t += Time.deltaTime) { transform.rotation = Quaternion.Slerp(lying, standing, t / 0.8f); yield return null; }
+            transform.rotation = standing;
+            if (_animator != null) _animator.enabled = true;
+            _agent.Warp(transform.position);
+            _agent.updatePosition = true;
+            _agent.updateRotation = true;
+            _agent.updateUpAxis = true;
+            _agent.isStopped = false;
+            _down = false;
+            if (_controlled) _agent.SetDestination(_lastDest); else PickDestination();
+        }
+
         /// <summary>Piloté par une tâche (Operator) : plus de promenade aléatoire.</summary>
         public bool Controlled => _controlled;
         public bool HasArrived => _agent != null && !_agent.pathPending && !_agent.isOnOffMeshLink
@@ -44,6 +96,8 @@ namespace Entrepot.Humains
             _waiting = false;
             var filter = new NavMeshQueryFilter { agentTypeID = _agent.agentTypeID, areaMask = NavMesh.AllAreas };
             if (NavMesh.SamplePosition(p, out var hit, 1.5f, filter)) p = hit.position;
+            _lastDest = p;
+            if (_down) return;   // appliquée quand il se relève
             _agent.isStopped = false;
             _agent.SetDestination(p);
         }
@@ -60,6 +114,7 @@ namespace Entrepot.Humains
         {
             _agent = GetComponent<NavMeshAgent>();
             _agent.autoTraverseOffMeshLink = false;
+            _agent.avoidancePriority = 50;   // même priorité que les robots : un humain contourne aussi un robot arrêté
             if (_animator == null) _animator = GetComponentInChildren<Animator>();
             if (_animator != null) _animator.applyRootMotion = false;
             _rng = new System.Random(_seed + name.GetHashCode());
@@ -69,6 +124,7 @@ namespace Entrepot.Humains
 
         private void Update()
         {
+            if (_down) return;
             float speed;
             if (_agent.isOnOffMeshLink) speed = TraverseLink();
             else

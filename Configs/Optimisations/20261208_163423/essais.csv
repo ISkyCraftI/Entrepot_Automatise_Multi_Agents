@@ -1,0 +1,5 @@
+﻿essai;mouvement;interrompu;cible_atteinte;cartons_h;cartons_expedies;cartons_prepares;commandes_terminees;delai_moyen_s;accidents;gravite_totale;gravite_max;util_robots;util_humains;cout;prep_cartons;prep_etageres;prep_commandes;polyvalence;lignes;robots;vitesse_robots;vitesse_tapis;rangement;expedition;choix_poste;choix_robot
+1;départ;False;False;90.0;3;0;2;35;0;0;0;0.55;0.62;15.3;3;7;2;True;3;4;1.0;0.5;PlusRemplieDAbord;UnCartonParProduit;MoinsCharge;PlusProche
+2;expédition LotParEtagere;False;False;90.0;3;0;2;41;0;0;0;0.54;0.63;15.3;3;7;2;True;3;4;1.0;0.5;PlusRemplieDAbord;LotParEtagere;MoinsCharge;PlusProche
+3;robots +0,2 m/s;False;False;90.0;3;0;2;33;0;0;0;0.52;0.63;15.3;3;7;2;True;3;4;1.2;0.5;PlusRemplieDAbord;UnCartonParProduit;MoinsCharge;PlusProche
+4;perturbation : robots +0,2 m/s, −1 préparateur de commandes, rangement PlusProche;False;False;90.0;3;0;2;26;0;0;0;0.48;0.67;14.3;3;7;1;True;3;4;1.2;0.5;PlusProche;UnCartonParProduit;MoinsCharge;PlusProche

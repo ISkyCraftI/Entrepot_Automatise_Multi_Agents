@@ -1,0 +1,176 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &6173117888815141561
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5386687917791162268}
+  - component: {fileID: 27266993329631168}
+  - component: {fileID: 6620565279785223588}
+  - component: {fileID: 8646125204194638656}
+  m_Layer: 0
+  m_Name: Robot_Tortue
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5386687917791162268
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6173117888815141561}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 4892305977417283935}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!195 &27266993329631168
+NavMeshAgent:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6173117888815141561}
+  m_Enabled: 1
+  m_AgentTypeID: 1479372276
+  m_Radius: 0.55
+  m_Speed: 1
+  m_Acceleration: 2
+  avoidancePriority: 50
+  m_AngularSpeed: 140
+  m_StoppingDistance: 0.05
+  m_AutoTraverseOffMeshLink: 1
+  m_AutoBraking: 1
+  m_AutoRepath: 1
+  m_Height: 2.2
+  m_BaseOffset: 0
+  m_WalkableMask: 4294967295
+  m_ObstacleAvoidanceType: 2
+--- !u!114 &6620565279785223588
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6173117888815141561}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0eaae6c7fd0e78f47bef30f3fb8c87a4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Entrepot.Amr.Turtle
+  _lift: {fileID: 6378558721238008276}
+  _liftHeight: 0.03
+  _liftTime: 1.2
+  _speed: 1
+  batterie: 100
+  _consumptionPerMeter: 0.2
+  _consumptionPerLift: 0.5
+  _chargeRate: 2
+  _minBatteryForJob: 30
+  _slowDistance: 2.5
+  _slowFactor: 0.35
+  _contactDistance: 0.72
+  _contactDistanceLoaded: 0.95
+  _minImpactSpeed: 0.15
+  _minClearance: 0.15
+  _ttcStop: 1
+  _ttcSlow: 2
+  carriedShelf: {fileID: 0}
+--- !u!114 &8646125204194638656
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6173117888815141561}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1e3fdca004f2d45fe8abbed571a8abd5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.AI.Navigation::Unity.AI.Navigation.NavMeshModifier
+  m_SerializedVersion: 0
+  m_OverrideArea: 0
+  m_Area: 0
+  m_OverrideGenerateLinks: 0
+  m_GenerateLinks: 0
+  m_IgnoreFromBuild: 1
+  m_ApplyToChildren: 1
+  m_AffectedAgents: ffffffffi
+--- !u!1001 &4930965644411100852
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 5386687917791162268}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 71b97fa5881e12146a7a0fd5f9cbf6c0, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 71b97fa5881e12146a7a0fd5f9cbf6c0, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 71b97fa5881e12146a7a0fd5f9cbf6c0, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 71b97fa5881e12146a7a0fd5f9cbf6c0, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 71b97fa5881e12146a7a0fd5f9cbf6c0, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 71b97fa5881e12146a7a0fd5f9cbf6c0, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 71b97fa5881e12146a7a0fd5f9cbf6c0, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 71b97fa5881e12146a7a0fd5f9cbf6c0, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 71b97fa5881e12146a7a0fd5f9cbf6c0, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 71b97fa5881e12146a7a0fd5f9cbf6c0, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 71b97fa5881e12146a7a0fd5f9cbf6c0, type: 3}
+      propertyPath: m_Name
+      value: 01_robot_mobile
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 71b97fa5881e12146a7a0fd5f9cbf6c0, type: 3}
+--- !u!4 &4892305977417283935 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 71b97fa5881e12146a7a0fd5f9cbf6c0, type: 3}
+  m_PrefabInstance: {fileID: 4930965644411100852}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &6378558721238008276 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -7139473711268372640, guid: 71b97fa5881e12146a7a0fd5f9cbf6c0, type: 3}
+  m_PrefabInstance: {fileID: 4930965644411100852}
+  m_PrefabAsset: {fileID: 0}

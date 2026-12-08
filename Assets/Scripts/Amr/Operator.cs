@@ -19,6 +19,13 @@ namespace Entrepot.Amr
         public ConveyorItem Holding { get; protected set; }
         public bool Busy { get; protected set; }
         public string CurrentTask { get; protected set; } = "";
+        /// <summary>Temps passé sur une tâche, pour le taux d'utilisation.</summary>
+        public float BusyTime { get; private set; }
+
+        protected virtual void Update()
+        {
+            if (Busy) BusyTime += Time.deltaTime;
+        }
 
         protected virtual void Awake()
         {

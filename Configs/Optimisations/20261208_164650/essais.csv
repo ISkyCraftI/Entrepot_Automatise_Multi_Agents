@@ -1,0 +1,8 @@
+﻿essai;mouvement;interrompu;cible_atteinte;cartons_h;cartons_expedies;cartons_prepares;commandes_terminees;delai_moyen_s;accidents;gravite_totale;gravite_max;util_robots;util_humains;cout;prep_cartons;prep_etageres;prep_commandes;polyvalence;lignes;robots;vitesse_robots;vitesse_tapis;rangement;expedition;choix_poste;choix_robot
+1;départ;False;True;135,0;18;0;11;45;0;0;0;0,76;0,27;15,3;3;7;2;True;3;4;1,0;0,5;PlusRemplieDAbord;UnCartonParProduit;MoinsCharge;PlusProche
+2;−1 préparateur de commandes;False;True;135,0;18;0;11;49;0;0;0;0,76;0,31;14,3;3;7;1;True;3;4;1,0;0,5;PlusRemplieDAbord;UnCartonParProduit;MoinsCharge;PlusProche
+3;−1 préparateur d'étagères;True;True;150,3;11;0;6;30;1;4;4;0,74;0,43;13,3;3;6;1;True;3;4;1,0;0,5;PlusRemplieDAbord;UnCartonParProduit;MoinsCharge;PlusProche
+4;−1 robot;False;True;120,0;16;0;9;90;0;0;0;0,89;0,31;13,7;3;7;1;True;3;3;1,0;0,5;PlusRemplieDAbord;UnCartonParProduit;MoinsCharge;PlusProche
+5;−1 préparateur de commandes;False;True;120,0;16;0;9;76;0;0;0;0,90;0,28;12,7;3;7;0;True;3;3;1,0;0,5;PlusRemplieDAbord;UnCartonParProduit;MoinsCharge;PlusProche
+6;−1 préparateur de cartons;True;True;131,1;9;0;4;58;1;2;2;0,83;0,42;11,4;2;7;0;True;2;3;1,0;0,5;PlusRemplieDAbord;UnCartonParProduit;MoinsCharge;PlusProche
+7;−1 préparateur d'étagères;False;True;120,0;16;0;10;89;0;0;0;0,89;0,34;11,7;3;6;0;True;3;3;1,0;0,5;PlusRemplieDAbord;UnCartonParProduit;MoinsCharge;PlusProche

@@ -115,13 +115,38 @@ namespace Entrepot.Convoyage
             return _mainLine.TryInsert(item, s);
         }
 
+        /// <summary>Choix du poste : 0 = le moins chargé, 1 = tourniquet (chacun son tour).</summary>
+        public int StationStrategy { get; set; }
+        private int _roundRobin;
+
         private PickStation ChooseStation()
         {
+            var open = new List<PickStation>();
+            foreach (var st in _stations) if (st != null && st.IsOpen) open.Add(st);
+            if (open.Count == 0) return null;
+            if (StationStrategy == 1) return open[_roundRobin++ % open.Count];
             PickStation best = null;
-            foreach (var st in _stations)
-                if (st != null && (best == null || _assigned[st] < _assigned[best])) best = st;
+            foreach (var st in open)
+                if (best == null || _assigned[st] < _assigned[best]) best = st;
             return best;
         }
+
+        public GameObject CartonPrefab => _cartonPrefab;
+        public int ProductsPerCarton { get => _productsPerCarton; set => _productsPerCarton = Mathf.Max(1, value); }
+
+        private readonly Dictionary<ConveyorLine, float> _baseSpeed = new Dictionary<ConveyorLine, float>();
+
+        /// <summary>Multiplie la vitesse de tous les tapis (lignes, colimaçon, carrousel, postes) par rapport à leur réglage de scène.</summary>
+        public void ScaleConveyorSpeed(float factor)
+        {
+            foreach (var l in FindObjectsByType<ConveyorLine>())
+            {
+                if (!_baseSpeed.TryGetValue(l, out var b)) _baseSpeed[l] = b = l.Speed;
+                l.Speed = b * factor;
+            }
+        }
+
+        public int CartonsPrepared { get { int n = 0; foreach (var st in _stations) if (st != null) n += st.CartonsDone; return n; } }
 
         public int AssignedTo(PickStation st) => st != null && _assigned.TryGetValue(st, out int n) ? n : 0;
     }

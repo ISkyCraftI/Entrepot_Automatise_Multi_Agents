@@ -14,7 +14,17 @@ namespace Entrepot.Xpts
     {
         public static bool Enabled = true;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        // AfterSceneLoad ne s'exécute qu'au premier chargement : une scène rechargée (menu, essais d'optimisation)
+        // n'aurait plus d'élévateurs actifs. On s'abonne donc à chaque chargement de scène.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Register()
+        {
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnLoaded;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnLoaded;
+        }
+
+        private static void OnLoaded(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode m) => Setup();
+
         private static void Setup()
         {
             if (!Enabled) return;
