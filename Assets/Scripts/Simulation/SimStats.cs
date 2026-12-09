@@ -21,6 +21,9 @@ namespace Entrepot.Simulation
         public int accidents, graviteTotale, graviteMax;
         public float utilisationRobots, utilisationHumainsZone;   // 0..1
         public float cout;
+        public float distanceVide, distanceChargee, distanceRetourChargeur; // m, même fenêtre que le débit
+        public bool distanceParCartonDefinie;
+        public float distanceVideParCarton; // m/carton ; lire seulement si distanceParCartonDefinie
     }
 
     /// <summary>
@@ -36,6 +39,7 @@ namespace Entrepot.Simulation
 
         private float _warmupAt = -1f;
         private int _shippedAtWarmup;
+        private float _emptyAtWarmup, _loadedAtWarmup, _returnAtWarmup;
         private SiteGenerator _site;
 
         public float T => Time.timeSinceLevelLoad;
@@ -44,9 +48,20 @@ namespace Entrepot.Simulation
         private void Awake() { Instance = this; _site = GetComponent<SiteGenerator>(); }
         private void OnDestroy() { if (Instance == this) Instance = null; }
 
-        private void Update()
+        // Après les Update des tortues : instant de référence cohérent avec leurs compteurs.
+        private void LateUpdate()
         {
-            if (_warmupAt < 0f && T >= Warmup) { _warmupAt = T; _shippedAtWarmup = Shipped(); }
+            if (_warmupAt < 0f && T >= Warmup)
+            {
+                _warmupAt = T; _shippedAtWarmup = Shipped();
+                var s = Scheduler.Instance;
+                if (s != null)
+                {
+                    _emptyAtWarmup = s.Robots.Sum(x => x.EmptyDistanceTravelled);
+                    _loadedAtWarmup = s.Robots.Sum(x => x.LoadedDistanceTravelled);
+                    _returnAtWarmup = s.Robots.Sum(x => x.ReturnDistanceTravelled);
+                }
+            }
         }
 
         public static int Shipped()
@@ -66,6 +81,11 @@ namespace Entrepot.Simulation
             r.cartonsPrepares = ConveyorNetwork.Instance != null ? ConveyorNetwork.Instance.CartonsPrepared : 0;
             if (s != null)
             {
+                r.distanceVide = s.Robots.Sum(x => x.EmptyDistanceTravelled) - (WarmedUp ? _emptyAtWarmup : 0f);
+                r.distanceChargee = s.Robots.Sum(x => x.LoadedDistanceTravelled) - (WarmedUp ? _loadedAtWarmup : 0f);
+                r.distanceRetourChargeur = s.Robots.Sum(x => x.ReturnDistanceTravelled) - (WarmedUp ? _returnAtWarmup : 0f);
+                r.distanceParCartonDefinie = r.cartonsExpedies > 0;
+                r.distanceVideParCarton = r.distanceParCartonDefinie ? r.distanceVide / r.cartonsExpedies : 0f;
                 r.commandesCreees = s.OrdersCreated;
                 r.commandesTerminees = s.OrdersDone;
                 r.delaiMoyenCommande = s.AverageLeadTime;

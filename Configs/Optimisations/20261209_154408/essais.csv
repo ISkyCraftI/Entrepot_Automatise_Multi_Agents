@@ -1,0 +1,2 @@
+﻿essai;mouvement;interrompu;cible_atteinte;cartons_h;cartons_expedies;cartons_prepares;commandes_terminees;delai_moyen_s;accidents;gravite_totale;gravite_max;util_robots;util_humains;cout;prep_cartons;prep_etageres;prep_commandes;polyvalence;lignes;robots;vitesse_robots;vitesse_tapis;rangement;expedition;choix_poste;choix_robot
+1;départ;False;False;0,0;0;0;0;0;0;0;0;0,00;0,99;15,3;3;7;2;True;3;4;1,0;0,5;PlusRemplieDAbord;UnCartonParProduit;MoinsCharge;PlusProche

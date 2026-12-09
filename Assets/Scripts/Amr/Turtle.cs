@@ -17,7 +17,7 @@ namespace Entrepot.Amr
     [RequireComponent(typeof(NavMeshAgent))]
     public sealed class Turtle : MonoBehaviour
     {
-        public enum State { Idle, VersEtagere, Levage, Transport, Depose, RetourChargeur }
+        public enum State { Idle, VersEtagere, Levage, Transport, Depose, RetourChargeur, AttenteMission }
 
         /// <summary>Sécurité active pour tous les robots (touche S du panneau pour comparer).</summary>
         public static bool SafetyEnabled = true;
@@ -51,9 +51,19 @@ namespace Entrepot.Amr
         public Shelf carriedShelf;
 
         public State CurrentState { get; private set; } = State.Idle;
-        public bool IsAvailable => CurrentState == State.Idle && batterie >= _minBatteryForJob && _pauseUntil <= Time.time;
+        public bool IsAvailable => (CurrentState == State.Idle || CurrentState == State.AttenteMission) && batterie >= _minBatteryForJob && _pauseUntil <= Time.time;
         public float DistanceTravelled { get; private set; }
+        /// <summary>Mètres parcourus au sol, séparés selon la présence d'une étagère.</summary>
+        public float EmptyDistanceTravelled { get; private set; }
+        public float LoadedDistanceTravelled { get; private set; }
+        /// <summary>Sous-ensemble de la distance à vide consacré au retour au chargeur.</summary>
+        public float ReturnDistanceTravelled { get; private set; }
         public int JobsDone { get; private set; }
+        public bool ChainJobs { get; set; }
+        public int ChainedJobs { get; private set; }
+        public int EnergyRejectedJobs { get; private set; }
+        public float MinimumBattery { get; private set; } = 100f;
+        public float ChargingTime { get; private set; }
         public bool YieldingToHuman { get; private set; }
         public Vector3 Home => _home;
         /// <summary>Temps passé en mission (hors attente au chargeur), pour le taux d'utilisation.</summary>
@@ -91,6 +101,9 @@ namespace Entrepot.Amr
         public bool Assign(Shelf shelf, ShelfSlot destination, Action<Turtle> onDone = null)
         {
             if (!IsAvailable || shelf == null || destination == null) return false;
+            if (ChainJobs && !CanCompleteAndReturn(shelf.transform.position, destination.transform.position))
+            { EnergyRejectedJobs++; return false; }
+            if (CurrentState == State.AttenteMission) ChainedJobs++;
             _target = shelf; _destination = destination; _onDone = onDone;
             shelf.Reserved = true;
             destination.Reserved = true;
@@ -99,6 +112,36 @@ namespace Entrepot.Amr
             _agent.SetDestination(Flat(shelf.transform.position));
             CurrentState = State.VersEtagere;
             return true;
+        }
+
+        // Les points sont projetés près des étagères pour tenir compte du carving.
+        // Marge de trajet de 25 %, connecteurs aux points et réserve de 10 %.
+        private float EstimatedPathLength(Vector3 from, Vector3 to)
+        {
+            var filter = new NavMeshQueryFilter { agentTypeID = _agent.agentTypeID, areaMask = _agent.areaMask };
+            NavMeshHit a, b;
+            if (!NavMesh.SamplePosition(Flat(from), out a, 1.5f, filter) ||
+                !NavMesh.SamplePosition(Flat(to), out b, 1.5f, filter)) return float.PositiveInfinity;
+            var path = new NavMeshPath();
+            if (!NavMesh.CalculatePath(a.position, b.position, filter, path) || path.status != NavMeshPathStatus.PathComplete)
+                return float.PositiveInfinity;
+            float length = Vector3.Distance(Flat(from), a.position) + Vector3.Distance(Flat(to), b.position);
+            for (int i = 1; i < path.corners.Length; i++) length += Vector3.Distance(path.corners[i - 1], path.corners[i]);
+            return length;
+        }
+
+        private bool CanCompleteAndReturn(Vector3 shelf, Vector3 destination)
+        {
+            float length = EstimatedPathLength(transform.position, shelf) + EstimatedPathLength(shelf, destination)
+                         + EstimatedPathLength(destination, _home);
+            return batterie >= length * _consumptionPerMeter * 1.25f + _consumptionPerLift + 10f;
+        }
+
+        private void ReturnHome()
+        {
+            _agent.isStopped = false;
+            _agent.SetDestination(_home);
+            CurrentState = State.RetourChargeur;
         }
 
         private static Vector3 Flat(Vector3 p) => new Vector3(p.x, 0f, p.z);
@@ -112,8 +155,12 @@ namespace Entrepot.Amr
             float speedNow = dt > 0f ? moved / dt : 0f;
             _lastPos = transform.position;
             DistanceTravelled += moved;
+            if (carriedShelf == null) EmptyDistanceTravelled += moved;
+            else LoadedDistanceTravelled += moved;
+            if (CurrentState == State.RetourChargeur) ReturnDistanceTravelled += moved;
             batterie = Mathf.Max(0f, batterie - moved * _consumptionPerMeter);
 
+            MinimumBattery = Mathf.Min(MinimumBattery, batterie);
             UpdateSafety(speedNow);
 
             if (_leaving != null)
@@ -135,6 +182,7 @@ namespace Entrepot.Amr
             switch (CurrentState)
             {
                 case State.Idle:
+                    ChargingTime += dt;
                     batterie = Mathf.Min(100f, batterie + _chargeRate * dt);
                     break;
 
@@ -184,10 +232,20 @@ namespace Entrepot.Amr
                     _leaving = shelf;
                     JobsDone++;
                     var cb = _onDone; _onDone = null; _target = null; _destination = null;
-                    _agent.isStopped = false;
-                    _agent.SetDestination(_home);
-                    CurrentState = State.RetourChargeur;
+                    if (ChainJobs && batterie >= _minBatteryForJob)
+                    {
+                        _agent.isStopped = true;
+                        _timer = 0f;
+                        CurrentState = State.AttenteMission;
+                    }
+                    else ReturnHome();
                     cb?.Invoke(this);
+                    break;
+
+                case State.AttenteMission:
+                    // L'ordonnanceur tourne toutes les 0,5 s. Aucune recharge loin de la borne.
+                    _timer += dt;
+                    if (_timer >= 1f) ReturnHome();
                     break;
 
                 case State.RetourChargeur:

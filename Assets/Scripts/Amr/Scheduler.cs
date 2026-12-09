@@ -68,6 +68,7 @@ namespace Entrepot.Amr
         {
             _productsPerOrder = new Vector2Int(c.produitsParCommandeMin, c.produitsParCommandeMax);
             _seed = c.seed;
+            _uncappedDemand = c.demandeNonPlafonnee;
             Rangement = c.rangement; Expedition = c.expedition; RobotChoice = c.choixRobot;
             int places = c.nbComptoirs * c.nbEtageresParComptoir;
             // Débit maximal : la demande n'est jamais le facteur limitant (file de commandes toujours pleine).
@@ -77,6 +78,7 @@ namespace Entrepot.Amr
 
         private readonly HashSet<Shelf> _parked = new HashSet<Shelf>();
         private readonly Dictionary<Shelf, float> _parkTime = new Dictionary<Shelf, float>();
+        private bool _uncappedDemand;
         private bool Lot => Expedition == ExpeditionStrategy.LotParEtagere;
         public float AverageLeadTime { get; private set; }
         public ConveyorLine Carousel { get => _carousel; set => _carousel = value; }
@@ -97,11 +99,11 @@ namespace Entrepot.Amr
         private void Start()
         {
             _rng = new System.Random(_seed);
-            _robots = FindObjectsByType<Turtle>();
-            _operators = FindObjectsByType<OperatorZone>();
-            _slots = FindObjectsByType<ShelfSlot>();
-            _shelves = FindObjectsByType<Shelf>();
-            _counters = FindObjectsByType<ReturnCounter>();
+            _robots = FindObjectsByType<Turtle>().OrderBy(x => x.name, StringComparer.Ordinal).ToArray();
+            _operators = FindObjectsByType<OperatorZone>().OrderBy(x => x.name, StringComparer.Ordinal).ToArray();
+            _slots = FindObjectsByType<ShelfSlot>().OrderBy(x => x.name, StringComparer.Ordinal).ToArray();
+            _shelves = FindObjectsByType<Shelf>().OrderBy(x => x.name, StringComparer.Ordinal).ToArray();
+            _counters = FindObjectsByType<ReturnCounter>().OrderBy(x => x.name, StringComparer.Ordinal).ToArray();
             // Une étagère sans emplacement prend l'emplacement libre le plus proche (à 0,8 m près).
             foreach (var sh in _shelves.Where(s => s.Slot == null))
             {
@@ -144,15 +146,14 @@ namespace Entrepot.Amr
 
         private bool AssignRobot(Shelf shelf, ShelfSlot dest, Action<Turtle> done = null)
         {
-            Turtle robot;
-            if (RobotChoice == RobotStrategy.MeilleureBatterie)
-                robot = _robots.Where(r => r.IsAvailable)
-                               .OrderByDescending(r => Mathf.Round(r.batterie / 10f))          // par tranches de 10 %
-                               .ThenBy(r => Flat(r.transform.position - shelf.transform.position).sqrMagnitude)
-                               .FirstOrDefault();
-            else
-                robot = Nearest(_robots.Where(r => r.IsAvailable), shelf.transform.position);
-            return robot != null && robot.Assign(shelf, dest, done);
+            var available = _robots.Where(r => r.IsAvailable);
+            var ordered = RobotChoice == RobotStrategy.MeilleureBatterie
+                ? available.OrderByDescending(r => Mathf.Round(r.batterie / 10f))
+                           .ThenBy(r => Flat(r.transform.position - shelf.transform.position).sqrMagnitude)
+                : available.OrderBy(r => Flat(r.transform.position - shelf.transform.position).sqrMagnitude);
+            // Si le plus proche manque d'énergie pour cette mission, essayer les autres.
+            foreach (var robot in ordered) if (robot.Assign(shelf, dest, done)) return true;
+            return false;
         }
 
         private static T Nearest<T>(IEnumerable<T> items, Vector3 p) where T : Component
@@ -220,10 +221,17 @@ namespace Entrepot.Amr
         private IEnumerator GenerateOrders()
         {
             var types = (ProductType[])Enum.GetValues(typeof(ProductType));
+            float nextArrival = _orderInterval;
             while (true)
             {
-                yield return new WaitForSeconds(_orderInterval);
-                if (orders.Count(o => o.State != OrderState.Terminee) >= _maxPendingOrders) continue;
+                if (_uncappedDemand)
+                {
+                    // Horaires absolus depuis le chargement : pas de dérive des WaitForSeconds.
+                    while (Time.timeSinceLevelLoad < nextArrival) yield return null;
+                    nextArrival += _orderInterval;
+                }
+                else yield return new WaitForSeconds(_orderInterval);
+                if (!_uncappedDemand && orders.Count(o => o.State != OrderState.Terminee) >= _maxPendingOrders) continue;
                 var order = new Order { Id = _nextOrderId++, CreatedAt = Time.time };
                 int n = _rng.Next(_productsPerOrder.x, _productsPerOrder.y + 1);
                 for (int i = 0; i < n; i++) order.OrderedProducts.Add(new Product(types[_rng.Next(types.Length)], 0));

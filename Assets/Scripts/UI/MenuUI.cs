@@ -139,6 +139,7 @@ namespace Entrepot.UI
             Float("Vitesse des robots (m/s)", ref c.vitesseRobots, 0.2f, 2f, 0.1f);
             Float("Consommation batterie (% / m)", ref c.consoBatterieParMetre, 0f, 2f, 0.05f);
             Choix("Choix du robot", ref c.choixRobot);
+            c.enchainerMissions = GUILayout.Toggle(c.enchainerMissions, " Enchaîner les missions si la batterie le permet");
             c.securiteRobots = GUILayout.Toggle(c.securiteRobots, " Sécurité robots (ralentit / s'arrête devant un humain)");
             Int("Étagères mobiles", ref c.nbEtageres, 1, 80);
             Int("Dont pleines au départ (« faites la veille »)", ref c.etageresPreRemplies, 0, c.nbEtageres);

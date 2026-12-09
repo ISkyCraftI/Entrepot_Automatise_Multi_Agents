@@ -39,6 +39,9 @@ namespace Entrepot.Simulation
 
         [Header("Robots et étagères")]
         public int nbRobots = 4;
+        public bool enchainerMissions = false;
+        /// <summary>Essais comparatifs : ne pas réduire la demande quand la file est pleine.</summary>
+        public bool demandeNonPlafonnee = false;
         public float vitesseRobots = 1.0f;
         public float consoBatterieParMetre = 0.2f;
         public int nbEtageres = 22;

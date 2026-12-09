@@ -16,7 +16,7 @@ namespace Entrepot.Simulation
     public sealed class ReglagesOptimisation
     {
         public int cartonsParHeureCible = 120;
-        public int vitesse = 10;                 // 0 = max sans rendu
+        public int vitesse = 0;                 // 0 = max sans rendu
         public float dureeEssaiMinutes = 30f;    // temps simulé mesuré par essai (le stock pré-rempli masque les goulots sur un essai court)
         public float miseEnRouteSecondes = 120f;
         public int nbEssais = 30;
@@ -244,7 +244,7 @@ namespace Entrepot.Simulation
                 var inv = CultureInfo.GetCultureInfo("fr-FR");   // séparateur « ; » et virgule décimale : s'ouvre directement dans Excel en français
                 var sb = new StringBuilder();
                 sb.AppendLine("essai;mouvement;interrompu;cible_atteinte;cartons_h;cartons_expedies;cartons_prepares;commandes_terminees;delai_moyen_s;accidents;gravite_totale;gravite_max;util_robots;util_humains;cout;" +
-                              "prep_cartons;prep_etageres;prep_commandes;polyvalence;lignes;robots;vitesse_robots;vitesse_tapis;rangement;expedition;choix_poste;choix_robot");
+                              "prep_cartons;prep_etageres;prep_commandes;polyvalence;lignes;robots;vitesse_robots;vitesse_tapis;rangement;expedition;choix_poste;choix_robot;fenetre_mesure_s;distance_vide_m;distance_chargee_m;distance_retour_chargeur_m;distance_vide_par_carton_m;enchainer_missions;demande_non_plafonnee");
                 foreach (var e in Essais)
                 {
                     var x = e.resultat; var c = e.config;
@@ -253,7 +253,9 @@ namespace Entrepot.Simulation
                         x.commandesTerminees, x.delaiMoyenCommande.ToString("F0", inv), x.accidents, x.graviteTotale, x.graviteMax,
                         x.utilisationRobots.ToString("F2", inv), x.utilisationHumainsZone.ToString("F2", inv), x.cout.ToString("F1", inv),
                         c.preparateursCartons, c.preparateursEtageres, c.preparateursCommandes, c.polyvalence, c.lignesOuvertes, c.nbRobots,
-                        c.vitesseRobots.ToString("F1", inv), c.vitesseTapis.ToString("F1", inv), c.rangement, c.expedition, c.choixPoste, c.choixRobot }));
+                        c.vitesseRobots.ToString("F1", inv), c.vitesseTapis.ToString("F1", inv), c.rangement, c.expedition, c.choixPoste, c.choixRobot,
+                        x.fenetreMesure.ToString("F3", inv), x.distanceVide.ToString("F3", inv), x.distanceChargee.ToString("F3", inv),
+                        x.distanceRetourChargeur.ToString("F3", inv), x.distanceParCartonDefinie ? x.distanceVideParCarton.ToString("F3", inv) : "", c.enchainerMissions, c.demandeNonPlafonnee }));
                 }
                 File.WriteAllText(Path.Combine(DossierExport, "essais.csv"), sb.ToString(), new UTF8Encoding(true));
                 File.WriteAllText(Path.Combine(DossierExport, "reglages.json"), JsonUtility.ToJson(Reglages, true));
