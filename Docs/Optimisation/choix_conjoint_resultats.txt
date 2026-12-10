@@ -1,0 +1,46 @@
+CHOIX CONJOINT DES MISSIONS ET CONTINUITE DU SERVICE - 10 décembre 2026
+
+PROBLEME ET CORRECTION COMMUNE
+La première série instrumentée a révélé une demande close sans prélèvement avant l’arrivée de l’étagère. Dans C/graine 7 : demande créée à 228,80 s, abandon opérateur à 479,10 s, dépose à 484,80 s. Le carton n’était pas prélevé. La série diagnostique (3 essais complets, 1 interrompu volontairement) est conservée séparément.
+Après le délai, l’opérateur est maintenant libéré sans terminer la demande. Elle peut être reprise. Le traitement d’un produit n’est signalé terminé qu’après prélèvement effectif ; une tentative sans carton relance sa recherche. La correction est commune à A et C. Les relevés contrôlent qu’aucune commande terminée ne contient un produit non prélevé.
+Test de régression réussi : l’itérateur d’attente d’un opérateur sur emplacement vide est exécuté à pas 0,1 s. Après 240 s d’attente simulées par les itérations, la demande reste ouverte, l’opérateur est libéré et le compteur de nouvelle tentative vaut 1. Le sous-itérateur de marche est sauté ; ce test valide la branche du délai, pas les performances.
+
+ALGORITHMES ET PROTOCOLE
+A : choisir l’étagère contenant le produit la plus proche du comptoir, puis le robot disponible le plus proche de cette étagère. C : énumérer les paires étagère/robot disponibles et les classer par (longueur NavMesh robot→étagère + longueur NavMesh étagère→emplacement) / vitesse nominale + levage et dépose. Le même contrôle d’énergie est appliqué aux candidats avant affectation.
+Le choix du premier emplacement libre au comptoir, les réservations, les retours, la sécurité et l’enchaînement restent communs. La variante ne porte que sur l’amenée des étagères pour l’expédition. Les temps estimés ne prédisent ni trafic ni attente opérateur.
+Effectifs fixes : 6 robots et 9 opérateurs (3 préparation cartons, 4 étagères, 2 expédition), polyvalence et 3 lignes actives. Demande nominale 300 cartons/h à horaires fixes sans plafond de file. Implantation inchangée.
+Quatre paires : graine 7 en A/C, 17 en C/A, 27 en A/C, puis répétition de 7 en C/A. Huit essais de 1200 s simulées dont 300 s de mise en route et 900 s mesurées. Tous en Max sans rendu, pas 0,1 s. La référence est relancée avec les mêmes corrections et mesures que C.
+
+RESULTATS PAR PAIRE
+Graine / répétition | A cartons/h | C cartons/h | Variation débit % | A m à vide/carton | C m à vide/carton
+7 / 1 | 160.0 | 168.0 | +5.0 | 60.49 | 39.86
+17 / 1 | 160.0 | 140.0 | -12.5 | 64.90 | 60.25
+27 / 1 | 136.0 | 176.0 | +29.4 | 65.08 | 51.52
+7 / 2 | 96.0 | 188.0 | +95.8 | 66.41 | 51.01
+
+TROIS GRAINES DISTINCTES
+A : 152.00 cartons/h ; 63.41 m à vide/carton ; 85.36 m totaux/carton.
+C : 161.33 cartons/h ; 50.00 m à vide/carton ; 74.18 m totaux/carton.
+Variations C/A : débit +6.14 % ; distance à vide -21.14 % ; distance totale -13.10 %. Les ratios agrégés sont somme des distances / somme des cartons.
+C est une candidate prometteuse à vérifier sur de nouvelles graines et une durée supérieure.
+Sur les quatre passages, où la graine 7 pèse deux fois : A 138.00 contre C 168.00 cartons/h ; A 63.93 contre C 50.28 m à vide/carton. La répétition n’est pas une quatrième graine indépendante.
+
+DUREES ET MECANISME - TROIS GRAINES DISTINCTES
+A_reference : durée moyenne de mission 36.25 s (n=270) ; mission vers expédition 30.50 s (n=112) ; approche à vide 19.23 s ; transport chargé 14.62 s ; attente étagère au poste 2.71 s (n=114).
+C_conjoint : durée moyenne de mission 35.80 s (n=278) ; mission vers expédition 30.01 s (n=120) ; approche à vide 16.22 s ; transport chargé 17.19 s ; attente étagère au poste 1.29 s (n=121).
+Les durées de mission concernent les missions terminées dans la fenêtre ; elles incluent leur début même s’il précède la mise en route. L’attente au poste concerne les traitements commencés dans la fenêtre : fin de dépose → début d’orientation/prélèvement, opérateur présent. Les missions et attentes encore en cours à la fin sont signalées séparément. Ces cohortes sont sujettes à la censure de fin ; ne pas assimiler leurs moyennes à un cumul entièrement borné par la fenêtre.
+A_reference_seed17_rep1 : 40 cartons expédiés dans la fenêtre ; 26 commandes non terminées ; 0 reprises après délai ; 0 commandes terminées à tort observées à la fin ; 0 tentatives sans prélèvement dans la fenêtre ; 5 missions et 0 étagères en attente à la fin ; C change l’étagère 0 fois pour 0 décisions, sur 0 paires évaluées.
+A_reference_seed27_rep1 : 34 cartons expédiés dans la fenêtre ; 33 commandes non terminées ; 1 reprises après délai ; 0 commandes terminées à tort observées à la fin ; 0 tentatives sans prélèvement dans la fenêtre ; 3 missions et 0 étagères en attente à la fin ; C change l’étagère 0 fois pour 0 décisions, sur 0 paires évaluées.
+A_reference_seed7_rep1 : 40 cartons expédiés dans la fenêtre ; 28 commandes non terminées ; 0 reprises après délai ; 0 commandes terminées à tort observées à la fin ; 0 tentatives sans prélèvement dans la fenêtre ; 2 missions et 0 étagères en attente à la fin ; C change l’étagère 0 fois pour 0 décisions, sur 0 paires évaluées.
+A_reference_seed7_rep2 : 24 cartons expédiés dans la fenêtre ; 45 commandes non terminées ; 5 reprises après délai ; 0 commandes terminées à tort observées à la fin ; 0 tentatives sans prélèvement dans la fenêtre ; 5 missions et 0 étagères en attente à la fin ; C change l’étagère 0 fois pour 0 décisions, sur 0 paires évaluées.
+C_conjoint_seed17_rep1 : 35 cartons expédiés dans la fenêtre ; 31 commandes non terminées ; 0 reprises après délai ; 0 commandes terminées à tort observées à la fin ; 0 tentatives sans prélèvement dans la fenêtre ; 3 missions et 0 étagères en attente à la fin ; C change l’étagère 37 fois pour 55 décisions, sur 469 paires évaluées.
+C_conjoint_seed27_rep1 : 44 cartons expédiés dans la fenêtre ; 23 commandes non terminées ; 0 reprises après délai ; 0 commandes terminées à tort observées à la fin ; 0 tentatives sans prélèvement dans la fenêtre ; 3 missions et 0 étagères en attente à la fin ; C change l’étagère 40 fois pour 64 décisions, sur 539 paires évaluées.
+C_conjoint_seed7_rep1 : 42 cartons expédiés dans la fenêtre ; 28 commandes non terminées ; 0 reprises après délai ; 0 commandes terminées à tort observées à la fin ; 0 tentatives sans prélèvement dans la fenêtre ; 5 missions et 0 étagères en attente à la fin ; C change l’étagère 38 fois pour 61 décisions, sur 551 paires évaluées.
+C_conjoint_seed7_rep2 : 47 cartons expédiés dans la fenêtre ; 22 commandes non terminées ; 0 reprises après délai ; 0 commandes terminées à tort observées à la fin ; 0 tentatives sans prélèvement dans la fenêtre ; 3 missions et 0 étagères en attente à la fin ; C change l’étagère 34 fois pour 68 décisions, sur 614 paires évaluées.
+
+VERIFICATIONS ET LIMITES
+Vérifications : commandes identiques à chaque paire, plan et empreintes des scripts constants, 900 s mesurées, mode Max et absence de rendu, six robots, sécurité active, partition des distances et chronologie des missions cohérentes. Le contrôle des commandes terminées est appliqué à tous les relevés, et non au seul état final.
+Accidents comptabilisés sur huit essais : 0. Batterie minimale enregistrée : 9.92 %.
+Le prefab Cart manquant reste une anomalie commune connue. Les stocks initiaux sont préremplis. Vingt minutes ne démontrent pas un régime durable. Les graines de configuration ne pilotent pas tous les sous-systèmes, et la navigation n’est pas parfaitement reproductible. Les trois graines et la relance restent une exploration sans preuve statistique générale.
+Les résultats antérieurs à la correction de coordination ne sont pas mélangés à cette comparaison. Leurs compteurs de cartons expédiés mesurent des prélèvements réels, mais le défaut pouvait fausser les commandes terminées et modifier les files ; les effets du correctif ne sont pas isolés par une comparaison avant/après.
+La référence conserve les mêmes règles et corrections que C, hors le paramètre de choix conjoint. Aucun emplacement n’a été optimisé. Aucun commit ni push réalisé pour ces modifications.

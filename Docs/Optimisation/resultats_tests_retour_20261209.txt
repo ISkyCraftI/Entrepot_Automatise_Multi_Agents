@@ -1,0 +1,44 @@
+COMPARAISON DES STRATEGIES DE RETOUR - 9 décembre 2026
+
+Question : peut-on réduire les déplacements à vide en enchaînant les missions après une dépose ?
+A : retour systématique à la borne d’origine. B : disponibilité locale 1 s après dépose, sans recharge hors borne ; nouvelle mission sous estimation NavMesh des trois trajets, majoration de 25 %, levage et réserve de 10 %.
+Batterie minimale pour recevoir une mission : 30 %, comme dans la référence. Si aucun ordre accepté après 1 s, retour à la borne.
+
+PROTOCOLE
+8 essais complets : trois paires de graines 7, 17, 27, puis une répétition de chaque règle sur la graine 7. Ordre : A7, B7, B17, A17, A27, B27, A7 répété, B7 répété.
+4 robots, 12 opérateurs, 22 étagères configurées dont 8 préremplies ; vitesses inchangées ; sécurité active. Pour chaque essai : 720 s simulées, dont 120 s de mise en route et 600 s mesurées ; pas fixe de 0,1 s ; sans rendu.
+Demande non plafonnée et horaires absolus de génération pour toutes les règles ; tri stable par nom des agents de l’ordonnanceur. Les produits demandés sont identiques au sein de chaque paire. Les conditions de navigation ne sont pas parfaitement déterministes.
+
+RESULTATS PAR ESSAI (les répétitions sont séparées des trois paires principales)
+A7: 16 cartons mesurés ; 96.0 cartons/h ; 1195.85 m à vide ; 74.74 m/carton ; 547.72 m de retour ; 0 accidents ; batterie minimale 7.85 % ; 0 missions enchaînées ; 6 commandes non terminées en fin d’essai.
+B7: 20 cartons mesurés ; 120.0 cartons/h ; 1322.42 m à vide ; 66.12 m/carton ; 545.75 m de retour ; 0 accidents ; batterie minimale 39.57 % ; 17 missions enchaînées ; 2 commandes non terminées en fin d’essai.
+A17: 16 cartons mesurés ; 96.0 cartons/h ; 1281.00 m à vide ; 80.06 m/carton ; 644.97 m de retour ; 0 accidents ; batterie minimale 20.57 % ; 0 missions enchaînées ; 5 commandes non terminées en fin d’essai.
+B17: 18 cartons mesurés ; 108.0 cartons/h ; 957.31 m à vide ; 53.18 m/carton ; 387.70 m de retour ; 0 accidents ; batterie minimale 21.89 % ; 20 missions enchaînées ; 2 commandes non terminées en fin d’essai.
+A27: 14 cartons mesurés ; 84.0 cartons/h ; 1298.88 m à vide ; 92.78 m/carton ; 633.48 m de retour ; 0 accidents ; batterie minimale 22.91 % ; 0 missions enchaînées ; 6 commandes non terminées en fin d’essai.
+B27: 18 cartons mesurés ; 108.0 cartons/h ; 1229.31 m à vide ; 68.29 m/carton ; 548.67 m de retour ; 0 accidents ; batterie minimale 51.79 % ; 13 missions enchaînées ; 2 commandes non terminées en fin d’essai.
+A7_repeat: 15 cartons mesurés ; 90.0 cartons/h ; 1442.58 m à vide ; 96.17 m/carton ; 641.89 m de retour ; 0 accidents ; batterie minimale 21.80 % ; 0 missions enchaînées ; 5 commandes non terminées en fin d’essai.
+B7_repeat: 20 cartons mesurés ; 120.0 cartons/h ; 1155.46 m à vide ; 57.77 m/carton ; 515.05 m de retour ; 0 accidents ; batterie minimale 42.94 % ; 21 missions enchaînées ; 2 commandes non terminées en fin d’essai.
+
+SYNTHESE DES TROIS PAIRES (hors répétitions)
+Débit moyen : A 92.00 ; B 112.00 cartons/h, soit +21.7 %.
+Distance à vide par carton, calculée comme somme des distances / somme des cartons : A 82.08 ; B 62.66 m/carton, soit une réduction de 23.7 %.
+Accidents comptabilisés sur les paires principales : A 0 ; B 0.
+
+Graine 7 : réduction des mètres à vide par carton 11.5 % ; variation du débit +25.0 % ; demande offerte identique : True.
+Graine 17 : réduction des mètres à vide par carton 33.6 % ; variation du débit +12.5 % ; demande offerte identique : True.
+Graine 27 : réduction des mètres à vide par carton 26.4 % ; variation du débit +28.6 % ; demande offerte identique : True.
+
+REPETABILITE
+A7 : répétition à demande identique ; variation du débit -6.2 % et des mètres à vide par carton +28.7 % par rapport à son premier essai.
+B7 : répétition à demande identique ; variation du débit +0.0 % et des mètres à vide par carton -12.6 % par rapport à son premier essai.
+
+INTERPRETATION ET LIMITES
+Résultats exploratoires sur trois scénarios, sans preuve de significativité ni garantie d’optimalité. La même graine ne garantit pas la même navigation Unity ; les répétitions quantifient une partie de cette variabilité.
+Le ratio par carton est l’indicateur principal : la distance totale à vide peut augmenter lorsque davantage de cartons sont traités. Le gain mesuré porte sur toute la stratégie B, incluant la règle de batterie, pas sur une suppression garantie de tous les retours.
+Les essais restent courts et démarrent avec des étagères et convoyeurs préremplis. Ils ne démontrent ni capacité durable, ni effectif minimal, ni absence de risque en exploitation.
+Les compteurs de distance et de débit portent sur la fenêtre après mise en route ; accidents, batterie minimale, missions enchaînées, préparation et commandes restantes sont relevés depuis le début ou en fin d’essai selon leur définition.
+La console conserve une erreur de prefab Cart manquant dans Main. La même scène a été utilisée pour A et B. Les contrôles arithmétiques sur les distances ont réussi ; la scène nécessite encore un nettoyage avant une validation finale.
+Les pilotes précédents sont conservés dans tests_retour_20261209 mais exclus de cette synthèse : problème de pause au chargement et dérive du calendrier de commandes corrigés avant la série finale.
+
+SUITE RECOMMANDEE
+Conserver B comme candidate, étendre les répétitions et la durée, nettoyer la scène, puis comparer 3 et 4 robots sur des scénarios de validation distincts. Ne pas annoncer encore un nombre minimal de robots ni généraliser les pourcentages hors de ces essais.

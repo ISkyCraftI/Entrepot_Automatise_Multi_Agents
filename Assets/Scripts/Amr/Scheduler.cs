@@ -20,6 +20,17 @@ namespace Entrepot.Amr
         public ProductType Type;
         public OperatorZone ClaimedBy;
         public bool Done, Picked;
+        public float CreatedAt, ArrivedAt = -1f, TreatmentStartedAt = -1f, CompletedAt = -1f;
+        public bool MatchedShelf;
+        public int TimeoutRetries;
+    }
+
+    [Serializable]
+    public sealed class ShippingTiming
+    {
+        public float CreatedAt, ArrivedAt, TreatmentStartedAt, CompletedAt;
+        public bool Picked, MatchedShelf;
+        public int TimeoutRetries;
     }
 
     /// <summary>
@@ -56,11 +67,27 @@ namespace Entrepot.Amr
         public RangementStrategy Rangement = RangementStrategy.PlusRemplieDAbord;
         public ExpeditionStrategy Expedition = ExpeditionStrategy.UnCartonParProduit;
         public RobotStrategy RobotChoice = RobotStrategy.PlusProche;
+        public bool JointShippingChoice { get; private set; }
+        public bool OperatorsAfterArrival { get; private set; }
+        public int ShippingClaims { get; private set; }
+        public int ShippingClaimsBeforeArrival { get; private set; }
+        public int JointDecisions { get; private set; }
+        public int JointPairsEvaluated { get; private set; }
+        public int JointShelfChanges { get; private set; }
+        public readonly List<ShippingTiming> ShippingHistory = new List<ShippingTiming>();
+
+        // Diagnostic de la variante ; compteurs depuis le début de l'essai.
+        public int PathDecisions { get; private set; }
+        public int PathRankChanges { get; private set; }
+        public int PathQueries { get; private set; }
+        public int PathUnreachableCandidates { get; private set; }
+        public int DispatchAssignments { get; private set; }
 
         public IReadOnlyList<Turtle> Robots => _robots;
         public IReadOnlyList<OperatorZone> Operators => _operators;
         public IReadOnlyList<ReturnCounter> Counters => _counters;
         public IReadOnlyList<Shelf> Shelves => _shelves;
+        public IReadOnlyList<ShippingRequest> ActiveShippingRequests => _requests;
         public bool ShowPanel { get => _showPanel; set => _showPanel = value; }
 
         /// <summary>Applique une configuration de simulation (appelé par le générateur de site, avant Start).</summary>
@@ -69,6 +96,8 @@ namespace Entrepot.Amr
             _productsPerOrder = new Vector2Int(c.produitsParCommandeMin, c.produitsParCommandeMax);
             _seed = c.seed;
             _uncappedDemand = c.demandeNonPlafonnee;
+            JointShippingChoice = c.choixConjointExpedition;
+            OperatorsAfterArrival = c.operateursApresArrivee;
             Rangement = c.rangement; Expedition = c.expedition; RobotChoice = c.choixRobot;
             int places = c.nbComptoirs * c.nbEtageresParComptoir;
             // Débit maximal : la demande n'est jamais le facteur limitant (file de commandes toujours pleine).
@@ -147,12 +176,36 @@ namespace Entrepot.Amr
         private bool AssignRobot(Shelf shelf, ShelfSlot dest, Action<Turtle> done = null)
         {
             var available = _robots.Where(r => r.IsAvailable);
+            if (RobotChoice == RobotStrategy.TrajetNavMesh)
+            {
+                // Ne changer que le classement des robots. Réservations, destination et
+                // contrôle d'énergie restent identiques aux autres stratégies.
+                var candidates = available.Select(r => new
+                    {
+                        Robot = r,
+                        Seconds = r.EstimatedPickupSeconds(shelf),
+                        DirectDistance = Flat(r.transform.position - shelf.transform.position).sqrMagnitude
+                    })
+                    .OrderBy(x => x.Seconds).ThenBy(x => x.DirectDistance).ToArray();
+                if (candidates.Length == 0) return false;
+                PathDecisions++;
+                PathQueries += candidates.Length;
+                PathUnreachableCandidates += candidates.Count(x => float.IsPositiveInfinity(x.Seconds));
+                // Différence du premier choix, avant les éventuels refus d'énergie.
+                if (candidates[0].Robot != candidates.OrderBy(x => x.DirectDistance).First().Robot)
+                    PathRankChanges++;
+                foreach (var candidate in candidates)
+                    if (!float.IsPositiveInfinity(candidate.Seconds) && candidate.Robot.Assign(shelf, dest, done))
+                    { DispatchAssignments++; return true; }
+                return false;
+            }
             var ordered = RobotChoice == RobotStrategy.MeilleureBatterie
                 ? available.OrderByDescending(r => Mathf.Round(r.batterie / 10f))
                            .ThenBy(r => Flat(r.transform.position - shelf.transform.position).sqrMagnitude)
                 : available.OrderBy(r => Flat(r.transform.position - shelf.transform.position).sqrMagnitude);
             // Si le plus proche manque d'énergie pour cette mission, essayer les autres.
-            foreach (var robot in ordered) if (robot.Assign(shelf, dest, done)) return true;
+            foreach (var robot in ordered) if (robot.Assign(shelf, dest, done))
+                { DispatchAssignments++; return true; }
             return false;
         }
 
@@ -165,6 +218,32 @@ namespace Entrepot.Amr
                 if (d < bd) { bd = d; best = it; }
             }
             return best;
+        }
+
+        /// <summary>Choix de la paire, pour le même emplacement d'expédition déjà choisi.</summary>
+        private bool AssignShippingPair(ProductType type, ShelfSlot destination, Action<Turtle> done, out Shelf chosen)
+        {
+            chosen = null;
+            var shelves = _shelves.Where(s => s.IsAvailable && s.Slot != null &&
+                s.Slot.Kind == ShelfSlot.SlotKind.Stockage && s.Contains(type)).ToArray();
+            var robots = _robots.Where(r => r.IsAvailable).ToArray();
+            if (shelves.Length == 0 || robots.Length == 0) return false;
+            var previous = Nearest(shelves, destination.transform.position);
+            var pairs = (from shelf in shelves from robot in robots select new
+                { Shelf = shelf, Robot = robot, Seconds = robot.EstimatedMissionSeconds(shelf, destination) })
+                .OrderBy(x => x.Seconds).ThenBy(x => x.Shelf.name, StringComparer.Ordinal)
+                .ThenBy(x => x.Robot.name, StringComparer.Ordinal).ToArray();
+            JointDecisions++;
+            JointPairsEvaluated += pairs.Length;
+            foreach (var pair in pairs)
+            {
+                if (float.IsPositiveInfinity(pair.Seconds) || !pair.Robot.Assign(pair.Shelf, destination, done)) continue;
+                chosen = pair.Shelf;
+                DispatchAssignments++;
+                if (chosen != previous) JointShelfChanges++;
+                return true;
+            }
+            return false;
         }
 
         // ------------------------------------------------------------------ humains : tâches à la demande
@@ -203,18 +282,29 @@ namespace Entrepot.Amr
                     foreach (var r in _requests)
                     {
                         if (r.Done || r.ClaimedBy != null) continue;
+                        if (OperatorsAfterArrival && !ShippingReady(r)) continue;
                         float d = Flat(r.Slot.transform.position - op.transform.position).sqrMagnitude;
                         if (d < bd) { bd = d; best = r; }
                     }
                     if (best == null) return false;
                     best.ClaimedBy = op;
-                    if (op.StartShipping(best, null)) return true;
+                    bool beforeArrival = !ShippingReady(best);
+                    if (op.StartShipping(best, null))
+                    {
+                        ShippingClaims++;
+                        if (beforeArrival) ShippingClaimsBeforeArrival++;
+                        return true;
+                    }
                     best.ClaimedBy = null;
                     return false;
                 }
             }
             return false;
         }
+
+        private static bool ShippingReady(ShippingRequest request) =>
+            request.Shelf != null && request.Slot != null && request.Slot.Occupant == request.Shelf &&
+            request.Shelf.Carrier == null && request.Shelf.Slot == request.Slot;
 
         // ------------------------------------------------------------------ commandes
 
@@ -264,27 +354,47 @@ namespace Entrepot.Amr
 
         private IEnumerator ServeProduct(ReturnCounter counter, Product product, Action done)
         {
+            // Une tentative de service n'est pas une livraison. La commande reste
+            // en cours jusqu'au prélèvement effectif de chaque produit.
+            while (product.Sku != -1) yield return ServeProductAttempt(counter, product);
+            done();
+        }
+
+        private IEnumerator ServeProductAttempt(ReturnCounter counter, Product product)
+        {
             // 1) un robot amène devant le comptoir une étagère qui contient le produit
             Shelf shelf = null; ShelfSlot slot = null;
+            ShippingRequest req = null;
+            float arrivedAt = -1f;
+            Action<Turtle> arrived = _ => { arrivedAt = Time.time; if (req != null) req.ArrivedAt = arrivedAt; };
             while (true)
             {
-                if (Lot && (shelf = ParkedWith(counter, product.Type)) != null) { slot = shelf.Slot; _parkTime[shelf] = Time.time; break; }
+                if (Lot && (shelf = ParkedWith(counter, product.Type)) != null) { slot = shelf.Slot; _parkTime[shelf] = Time.time; arrivedAt = Time.time; break; }
                 slot = counter.Slots.FirstOrDefault(s => s.IsFree);
-                shelf = slot == null ? null : Nearest(_shelves.Where(s => s.IsAvailable && s.Slot != null && s.Slot.Kind == ShelfSlot.SlotKind.Stockage && s.Contains(product.Type)), slot.transform.position);
-                if (slot != null && shelf != null && AssignRobot(shelf, slot)) break;
+                if (JointShippingChoice)
+                {
+                    if (slot != null && AssignShippingPair(product.Type, slot, arrived, out shelf)) break;
+                }
+                else
+                {
+                    shelf = slot == null ? null : Nearest(_shelves.Where(s => s.IsAvailable && s.Slot != null && s.Slot.Kind == ShelfSlot.SlotKind.Stockage && s.Contains(product.Type)), slot.transform.position);
+                    if (slot != null && shelf != null && AssignRobot(shelf, slot, arrived)) break;
+                }
                 yield return new WaitForSeconds(1f);
             }
             // 2) un opérateur (rôle expédition) prend le carton — il peut partir avant l'arrivée du robot
-            var req = new ShippingRequest { Slot = slot, Shelf = shelf, Counter = counter, Type = product.Type };
+            req = new ShippingRequest { Slot = slot, Shelf = shelf, Counter = counter, Type = product.Type, CreatedAt = Time.time, ArrivedAt = arrivedAt };
             _requests.Add(req);
             while (!req.Done) yield return null;
             _requests.Remove(req);
+            ShippingHistory.Add(new ShippingTiming { CreatedAt = req.CreatedAt, ArrivedAt = req.ArrivedAt,
+                TreatmentStartedAt = req.TreatmentStartedAt, CompletedAt = req.CompletedAt, Picked = req.Picked, MatchedShelf = req.MatchedShelf, TimeoutRetries = req.TimeoutRetries });
             if (req.Picked) product.Sku = -1;
             // 3) un robot ramène l'étagère au stockage. En mode « lot », elle reste au comptoir si elle sert encore.
             if (Lot && shelf.Slot == slot)
             {
-                if (_requests.Any(r => r.Shelf == shelf && !r.Done)) { done(); yield break; }   // un autre produit l'utilise
-                if (Useful(shelf)) { _parked.Add(shelf); _parkTime[shelf] = Time.time; done(); yield break; }
+                if (_requests.Any(r => r.Shelf == shelf && !r.Done)) { yield break; }   // un autre produit l'utilise
+                if (Useful(shelf)) { _parked.Add(shelf); _parkTime[shelf] = Time.time; yield break; }
             }
             _parked.Remove(shelf);
             while (shelf.Slot == slot)
@@ -296,7 +406,6 @@ namespace Entrepot.Amr
                 }
                 yield return new WaitForSeconds(1f);
             }
-            done();
         }
 
         private bool CanServe(Order o, ReturnCounter counter) =>

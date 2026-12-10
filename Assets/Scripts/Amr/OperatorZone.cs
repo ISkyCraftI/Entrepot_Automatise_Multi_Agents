@@ -28,6 +28,7 @@ namespace Entrepot.Amr
         public HumanRole SecondaryRole { get => _secondaryRole; set => _secondaryRole = value; }
         public int CartonsLoaded { get; private set; }
         public int CartonsShipped { get; private set; }
+        public float ShippingWaitTime { get; private set; }
         public bool OnSecondaryRole { get; private set; }
 
         private float _poll;
@@ -116,10 +117,26 @@ namespace Entrepot.Amr
             var slot = req.Slot;
             var stand = slot.OperatorPoint != null ? slot.OperatorPoint.position : slot.transform.position;
             yield return WalkTo(stand);
-            for (float t = 0f; t < 240f && (slot.Occupant == null || slot.Occupant.Carrier != null); t += Time.deltaTime) yield return null;
+            for (float t = 0f; t < 240f && (slot.Occupant == null || slot.Occupant.Carrier != null); t += Time.deltaTime)
+            {
+                ShippingWaitTime += Time.deltaTime;
+                yield return null;
+            }
             var shelf = slot.Occupant;
+            if (shelf == null || shelf != req.Shelf || shelf.Carrier != null || shelf.Slot != slot)
+            {
+                // L'étagère peut encore être en route après le délai d'attente.
+                // Libérer l'opérateur, conserver la demande et permettre une nouvelle prise.
+                req.TimeoutRetries++;
+                req.ClaimedBy = null;
+                EndTask();
+                done?.Invoke(this);
+                yield break;
+            }
             if (shelf != null)
             {
+                req.MatchedShelf = shelf == req.Shelf;
+                req.TreatmentStartedAt = Time.time;
                 yield return Face(shelf.transform.position);
                 SetWorking(true);
                 shelf.InUse = true;
@@ -140,6 +157,7 @@ namespace Entrepot.Amr
                     req.Picked = true;
                 }
             }
+            req.CompletedAt = Time.time;
             req.Done = true;
             EndTask();
             done?.Invoke(this);

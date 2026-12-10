@@ -189,7 +189,7 @@ namespace Entrepot.Site
                 var r = Instantiate(prefabRobot, Snap(p, prefabRobot.GetComponent<NavMeshAgent>().agentTypeID), Quaternion.identity, robotsRoot);
                 r.name = $"Tortue_{i + 1}";
                 var t = r.GetComponent<Turtle>();
-                if (t != null) { t.ChainJobs = c.enchainerMissions; t.Speed = c.vitesseRobots; t.ConsumptionPerMeter = c.consoBatterieParMetre; _robots.Add(t); }
+                if (t != null) { t.ChainJobs = c.enchainerMissions; t.ChargeReleaseLevel = c.repriseApresCharge; t.ReplanWhenStalled = c.recalculTrajetSiBloque; t.TrafficPolicy = c.circulation; t.Speed = c.vitesseRobots; t.ConsumptionPerMeter = c.consoBatterieParMetre; _robots.Add(t); }
             }
 
             // --- Humains de la zone robots : préparateurs d'étagères puis préparateurs de commandes

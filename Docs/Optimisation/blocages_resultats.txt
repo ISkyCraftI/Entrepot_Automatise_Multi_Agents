@@ -1,0 +1,56 @@
+Blocages des tortues — résultats du 10 décembre 2026
+
+Décision : règle de recalcul non retenue ; conserver la référence corrigée sans recalcul périodique.
+
+Question : recalculer le même trajet après huit secondes sans progrès réduit-il C5 sans dégrader le débit ?
+Conditions communes : 6 robots, 9 opérateurs (3 cartons, 4 étagères, 2 expédition), demande 300 cartons/h non plafonnée, choix conjoint et enchaînement actifs. Implantation inchangée.
+Huit essais : 40 min simulées chacun, 10 min de chauffe et 30 min mesurées. Première campagne : 37 (C puis D), 47 (D puis C). Confirmation fixée après examen : nouvelle graine 57 (D puis C), répétition de 47 (C puis D). Max sans rendu, pas 0,1 s.
+C : référence avec corrections communes. D : mêmes corrections + demande de chemin après 8 s sans amélioration de 0,2 m, au plus une fois toutes les 8 s, hors arrêt de sécurité.
+
+Résultats de chaque essai :
+Graine (répétition) | Variante | Cartons/h | Arrêt s/carton | Arrêt % du déplacement | À vide m/carton | Recalculs demandés (fenêtre)
+37 (1) | C_sans_recalcul | 166 | 10.000 | 8.819 | 54.933 | 0
+37 (1) | D_recalcul | 162 | 16.415 | 13.883 | 50.895 | 322
+47 (1) | C_sans_recalcul | 4 | 1240.929 | 50.214 | 265.105 | 0
+47 (1) | D_recalcul | 132 | 22.090 | 14.859 | 64.548 | 414
+47 (2) | C_sans_recalcul | 152 | 13.715 | 10.732 | 55.760 | 0
+47 (2) | D_recalcul | 18 | 368.573 | 66.399 | 75.660 | 469
+57 (1) | C_sans_recalcul | 172 | 10.153 | 8.961 | 51.894 | 0
+57 (1) | D_recalcul | 176 | 5.988 | 5.514 | 52.581 | 219
+
+Analyse principale : trois graines distinctes (37,47,57), répétition 1 seulement. Débit moyen des trois essais ; ratios calculés sur les sommes des numérateurs et des cartons (pas moyenne non pondérée des ratios).
+C_sans_recalcul : 114.0 cartons/h ; 24.474 s d’arrêt/carton ; 17.367 % du temps de déplacement ; 55.863 m à vide/carton ; 0 accident(s) ; 0 robot(s) à batterie nulle ; minimum sur les essais complets 3.379 %.
+D_recalcul : 156.7 cartons/h ; 14.104 s d’arrêt/carton ; 11.451 % du temps de déplacement ; 55.361 m à vide/carton ; 0 accident(s) ; 0 robot(s) à batterie nulle ; minimum sur les essais complets 12.032 %.
+Variation D/C : débit +37.43 % ; arrêt par carton -42.37 % ; distance à vide par carton -0.90 %.
+
+Sensibilité au remplacement de la première paire 47 par sa répétition :
+C_sans_recalcul : 163.3 cartons/h ; 11.206 s d’arrêt/carton ; 54.123 m à vide/carton ; 0 accident(s) ; 0 panne(s).
+D_recalcul : 118.7 cartons/h ; 29.066 s d’arrêt/carton ; 52.981 m à vide/carton ; 0 accident(s) ; 0 panne(s).
+La répétition de 47 ne constitue pas une quatrième graine indépendante. La conservation expérimentale de D exigeait une amélioration du blocage par carton sans perte moyenne de débit ni accident/panne supplémentaire, également dans cette analyse de sensibilité.
+La première paire 47 contient un blocage prolongé : deux robots restent en mission près du même passage, tandis que quatre robots finissent libres au chargeur. Deux demandes d’expédition restent en attente. Le débit de 4 cartons/h correspond à deux cartons expédiés dans la fenêtre ; il est conservé dans les résultats, sans être présenté comme capacité représentative.
+
+Définition et calcul de C5 :
+Un arrêt est une vitesse mesurée <0,05 m/s pendant un état VersEtagere, Transport ou RetourChargeur. Les deux premières secondes consécutives sont exclues. Les durées de levage, dépose, recharge, attente sans mission et attente des opérateurs sont exclues. C5 est donc une définition opérationnelle des arrêts de navigation, pas de tout le temps improductif.
+B = somme des compteurs finaux de blocage moins leur relevé exact à 600 s. P = nombre de cartons expédiés dans la fenêtre. V = somme des temps de déplacement dans cette fenêtre. Indicateurs : B/P (s/carton), 100 B/V (% déplacement), 100 B/(6×1800) (% temps de flotte).
+Partition : arrêt imposé par sécurité humaine / autres arrêts. Le second groupe n’identifie pas la cause et ne signifie pas automatiquement conflit entre robots. NoProgressTime mesure une absence d’amélioration de 0,2 m pendant au moins 8 s ; il recoupe les arrêts et ne s’y additionne pas.
+Lorsqu’un essai n’expédie aucun carton dans la fenêtre, les ratios par carton sont non définis (ND), jamais remplacés par zéro. Cet essai reste dans les moyennes de débit et dans les numérateurs des ratios agrégés.
+
+Corrections communes et preuve :
+Un robot a été observé arrêté sur 30 relevés successifs en retour au chargeur, avec isStopped=true, safetyHold=false, facteur de sécurité=1 et batterie positive. L’ancienne logique pouvait effacer le marqueur pendant une disparition de hasPath sans reprendre la navigation.
+Désormais, dans un état de déplacement, isStopped suit le calcul de sécurité courant. La navigation reprend dès que le facteur est positif ; les arrêts de manutention gardent leurs propres règles. La proximité physique au vrai but valide également l’arrivée.
+Le test ciblé vérifie la reprise sans chemin disponible, l’arrêt à batterie nulle, le refus d’une arrivée loin du but, le déclenchement/inhibition du recalcul et l’absence de déplacement ou recharge artificiels.
+Les huit essais de comparaison utilisent ces corrections dans les deux variantes. Aucun gain de production n’est attribué isolément à la correction sans comparaison appariée dédiée.
+Un premier montage du test humain, sans chemin ni direction de mouvement exploitable, ne déclenchait pas l’arrêt attendu. Le montage corrigé utilise un chemin valide et un humain dans l’écart de sécurité. Ce diagnostic de test est archivé séparément ; aucune modification du comportement n’a été nécessaire.
+
+Archives séparées :
+diagnostic/ : nouveau passage de référence A37, 154 cartons/h ; la panne historique à 70/h ne se reproduit pas. Ce diagnostic ne remplace pas l’essai historique.
+campagne/ : essai C37 complet avant correction de reprise ; essai D37 arrêté volontairement à 1442,5 s ; les deux servent au diagnostic et sont exclus de la comparaison corrigée.
+campagne_corrigee/ et confirmation/ : huit simulations complètes corrigées. Les sources sont identiques pendant les deux campagnes.
+
+Portée pour le rapport :
+C5 est maintenant mesuré et directement testé. C2 (expédition) et C4 sont suivis ; C3 a été analysé précédemment ; C1 reste à étudier spécifiquement. Les emplacements et l’aménagement ne sont pas optimisés.
+Trois graines et une répétition restent exploratoires et ne démontrent pas une supériorité générale. La graine conserve les arrivées de commandes, mais les interactions NavMesh et l’ordonnancement introduisent de la variabilité. Les corrections communes interdisent une attribution directe des différences avec les anciennes campagnes.
+Une réserve d’énergie est contrôlée à l’affectation ; l’absence éventuelle de panne sur ces essais ne prouve pas une protection contre tous les blocages ou détours prolongés.
+Le stock initial est prérempli. Quarante minutes ne prouvent pas la capacité durable à 300 cartons/h. Les erreurs de prefab communes connues sont archivées ; une exception aurait invalidé un essai.
+
+Prochaine hypothèse : traiter explicitement les conflits de passage entre robots par une règle de priorité et de dégagement, puis examiner la coordination avec l’arrivée des opérateurs. Tester C5 et C3 avec les mêmes conditions avant toute adoption.

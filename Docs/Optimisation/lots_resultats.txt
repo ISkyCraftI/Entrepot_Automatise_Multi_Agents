@@ -1,0 +1,38 @@
+Regroupement des prélèvements avec ou sans dégagement — 10 décembre 2026
+
+Décision : Par lot. Circulation de référence conservée avec regroupement.
+Une seule nouvelle piste : regrouper les prélèvements sur une étagère déjà au comptoir. Le dégagement est croisé avec cette piste à la demande de l’utilisateur. Coordination des opérateurs et recharge inchangées.
+Base cumulative : enchaînement et choix conjoint étagère–robot actifs, 6 robots, 9 opérateurs, demande 300 cartons/h non plafonnée, implantation et stocks initiaux identiques. Le regroupement est actif dans les deux versions ; seule la circulation diffère.
+12 essais courts : regroupement avec ou sans dégagement sur six graines 207,217,227,237,247,257, quinze minutes dont trois de chauffe. 4 confirmations : mêmes deux configurations sur 207 et 217, trente minutes dont cinq de chauffe. Ces deux graines prolongées ne sont pas de nouvelles graines indépendantes. Tous les essais tournent en Max sans rendu, pas 0,1 s.
+
+Moyennes des six graines courtes :
+Configuration | Cartons expédiés/h | Arrêt s/carton | À vide m/carton | Rangement réel C1/h | Attente C3 s | Accidents humains | Robots à batterie nulle
+
+Essais de quinze minutes
+Par lot | 295.00 | 5.09 | 29.76 | 337.50 | 1.34 | 1 | 0
+Lot + dégagement | 293.33 | 4.75 | 30.67 | 339.17 | 1.62 | 0 | 0
+
+Essais de trente minutes
+Par lot | 261.60 | 7.32 | 29.11 | 339.60 | 3.26 | 0 | 0
+Lot + dégagement | 279.60 | 4.93 | 30.87 | 350.40 | 3.00 | 0 | 0
+
+Différences de débit appariées, six graines :
+Lot + dégagement moins Par lot : -1.67 cartons/h, IC95 approché [-24.09 ; +20.76] ; 2/6 graines sans baisse.
+  Graine 207 : 300.0 → 295.0 cartons/h.
+  Graine 217 : 285.0 → 290.0 cartons/h.
+  Graine 227 : 290.0 → 285.0 cartons/h.
+  Graine 237 : 310.0 → 300.0 cartons/h.
+  Graine 247 : 250.0 → 285.0 cartons/h.
+  Graine 257 : 335.0 → 305.0 cartons/h.
+
+Décision annoncée avant les résultats : ajouter le dégagement au regroupement uniquement si le gain apparié de débit a un IC95 de Student entièrement positif, si au moins quatre graines sur six ne baissent pas, si accidents et pannes n’augmentent pas et si les deux graines prolongées ne renversent pas le gain moyen. Les distances et blocages rendent le compromis visible. À défaut conserver la circulation de référence, avec regroupement.
+La comparaison isole l’ajout du dégagement lorsque le regroupement est actif. Les cas sans regroupement et les 38 essais antérieurs ne sont pas mélangés à ces moyennes. Cette comparaison ne démontre pas à elle seule le gain du regroupement face à son absence.
+Le choix est provisoire : conserver la circulation de référence dans la configuration de travail avec regroupement. Sur trente minutes, le dégagement améliore le débit moyen de 18 cartons/h (+6,9 %) et réduit les arrêts par carton de 32,7 %, au prix de 6,1 % de distance à vide supplémentaire. Sur six graines courtes, son gain de débit n’est pas confirmé. Un accident humain est compté sans dégagement, aucun avec : la sécurité des deux configurations reste à fiabiliser et ce faible nombre ne permet pas de les classer sur ce point.
+
+Définitions et limites :
+C2 est suivi via les cartons réellement expédiés. C4 mesure les distances réellement parcourues à vide, y compris les dégagements ; il ne mesure pas directement le temps à vide. Les ratios regroupés divisent les sommes par le nombre total de cartons expédiés. Le ratio individuel est non défini si le débit est nul, sans exclure l’essai de la moyenne de débit.
+C1 utilise le compteur des cartons réellement rangés. C3 est calculé uniquement sur les arrivées issues d’un transport frais (ArrivedAt>CreatedAt+0,2 s) : la réutilisation d’une étagère déjà au comptoir n’est pas assimilée à une nouvelle arrivée physique. C5 conserve la définition des arrêts à moins de 0,05 m/s au-delà des deux premières secondes dans un état de déplacement.
+Le mode lot était déjà présent dans le projet : aucun changement de script Unity n’est nécessaire pour cette comparaison. Il privilégie les étagères garées qui peuvent servir une commande, puis les renvoie après usage ou délai. Les retours des étagères suivent toujours le contrôleur existant.
+Les sources, demandes et emplacements sont contrôlés par empreintes. Les commandes terminées sans prélèvement, erreurs de portage et arrêts de navigation incohérents font échouer un essai. Les seuls messages de console acceptés concernent le prefab Cart manquant connu et son récapitulatif exact.
+Six différences constituent un petit échantillon ; l’IC de Student est approximatif et sensible aux valeurs extrêmes. Les essais de quinze et trente minutes restent exploratoires et ne prouvent pas une capacité durable à 300 cartons/h. Les accidents comptés concernent le modèle robot–humain.
+Les deux autres pistes, coordination opérateurs et recharge, ne sont pas modifiées ni testées dans ce lot. Elles viendront séparément.

@@ -1,0 +1,35 @@
+CONFIRMATION DU CHOIX CONJOINT ET CONTINUITE DES COMMANDES - 10 décembre 2026
+
+RESULTAT ET DECISION
+Retenir C pour la configuration étudiée : les critères moyens de débit, distances et absence de panne de batterie observée sont favorables sur cette confirmation. Ce choix reste expérimental et ne suppose pas un gain sur chaque graine.
+Sur les deux nouvelles graines : débit A 75.00 contre C 137.00 cartons/h (+82.67 %) ; distance à vide 80.13 contre 52.59 m/carton (-34.37 %) ; distance totale 107.41 contre 77.45 m/carton (-27.89 %).
+
+PROTOCOLE DE CONFIRMATION
+Quatre essais : graine inédite 37 en A/C, graine inédite 47 en C/A. Durée 2400 s simulées dont 600 s de mise en route et 1800 s mesurées. Tous en Max sans rendu, pas 0,1 s. 6 robots, 9 opérateurs (3 préparation cartons, 4 étagères, 2 expédition), 3 lignes, polyvalence, enchaînement et sécurité actifs. Demande nominale 300 cartons/h sans plafond de file. Même implantation, mêmes sources et paramètres entre les règles, hors le choix conjoint.
+A choisit l’étagère proche du comptoir puis le robot proche de cette étagère. C choisit la paire selon le trajet complet robot→étagère→comptoir estimé sur le NavMesh. Réservations, contrôle d’énergie et choix du premier emplacement libre restent communs.
+La correction de coordination est active dans les deux règles : un délai libère l’opérateur sans clore la demande ; un produit ne termine son service qu’après prélèvement effectif. La première série diagnostique non corrigée n’entre pas dans cette comparaison.
+
+RESULTATS LONGS PAR PAIRE
+Graine | A cartons/h | C cartons/h | A m à vide/carton | C m à vide/carton | A m totaux/carton | C m totaux/carton
+37 | 70.0 | 124.0 | 85.44 | 52.15 | 118.03 | 74.03
+47 | 80.0 | 150.0 | 75.48 | 52.95 | 98.11 | 80.28
+
+DUREES ET COHORTES DES ESSAIS LONGS
+A_reference : durée moyenne de mission 44.39 s (n=189) ; mission vers expédition 35.18 s (n=75) ; approche à vide 22.11 s ; transport chargé 19.88 s ; attente étagère au poste 1.56 s (n=75).
+C_conjoint : durée moyenne de mission 49.00 s (n=304) ; mission vers expédition 43.49 s (n=137) ; approche à vide 20.73 s ; transport chargé 25.87 s ; attente étagère au poste 0.94 s (n=137).
+Les missions sont celles terminées dans la fenêtre ; leur durée peut inclure un début antérieur à celle-ci. Les attentes sont celles dont le traitement commence dans la fenêtre, de la fin de dépose au début d’orientation/prélèvement. Les durées inachevées à la fin sont censurées et signalées ; les moyennes ne sont pas un cumul entièrement borné par la fenêtre.
+A_reference_seed37_rep1 : 35 cartons expédiés dans la fenêtre ; 133 commandes / 189 cartons offerts sur 40 min ; 79 commandes non terminées à la fin ; 4 reprises après délai ; 0 commandes terminées à tort observées à la fin ; 3 missions et 0 étagères en attente à la fin ; batterie minimale 0.00 % ; accidents 0.
+Panne de batterie enregistrée : Tortue_1 ; premier relevé à zéro à 1639.4 s de la scène. Les gains comparés incluent ces échecs de fonctionnement ; ne pas assimiler ce cas à une capacité normale sans panne.
+A_reference_seed47_rep1 : 40 cartons expédiés dans la fenêtre ; 133 commandes / 199 cartons offerts sur 40 min ; 83 commandes non terminées à la fin ; 6 reprises après délai ; 0 commandes terminées à tort observées à la fin ; 3 missions et 0 étagères en attente à la fin ; batterie minimale 9.18 % ; accidents 0.
+C_conjoint_seed37_rep1 : 62 cartons expédiés dans la fenêtre ; 133 commandes / 189 cartons offerts sur 40 min ; 68 commandes non terminées à la fin ; 4 reprises après délai ; 0 commandes terminées à tort observées à la fin ; 5 missions et 0 étagères en attente à la fin ; batterie minimale 17.20 % ; accidents 0.
+C_conjoint_seed47_rep1 : 75 cartons expédiés dans la fenêtre ; 133 commandes / 199 cartons offerts sur 40 min ; 58 commandes non terminées à la fin ; 1 reprises après délai ; 0 commandes terminées à tort observées à la fin ; 5 missions et 0 étagères en attente à la fin ; batterie minimale 11.87 % ; accidents 0.
+
+RAPPEL DE LA PREMIERE SERIE CORRIGEE
+Sur les graines 7,17,27, mesurées 900 s après 300 s de mise en route : A 152.00 contre C 161.33 cartons/h ; A 63.41 contre C 50.00 m à vide/carton. La graine 7 a été répétée : A 160 puis 96, C 168 puis 188 cartons/h. Les résultats restent variables ; la série longue est analysée séparément, sans fusion de fenêtres de durées différentes.
+
+CONTROLES ET LIMITES
+Les 12 essais corrigés et les relevés intermédiaires contrôlent les commandes terminées sans produit non prélevé. Les contrôles portent aussi sur les listes de commandes, emplacements, effectifs, fenêtres, pas de temps, absence de rendu, sécurité, distances et empreintes des scripts. Les fichiers verification.json donnent les résultats exacts de chaque série.
+Un contrôle numérique du premier essai long a initialement rejeté la partition distance totale / vide / chargée : l’écart maximal était de 0,104398 m sur 1323,77637 m (0,007886 %), compatible avec les sommes indépendantes en float. La simulation était bien arrivée à 2400 s. Le relevé original est conservé. Après contrôle des autres invariants, ce résultat a été revalidé avec la tolérance max(0,1 m, distance totale×0,0001), appliquée à tous les essais longs. Aucun trajet ni compteur n’a été modifié. La console a été capturée après l’arrêt, sans effacement intermédiaire ; la durée réelle du premier essai n’a pas été conservée et reste non renseignée.
+La validation numérique a nécessité une reprise du lanceur après arrêt de Play ; les scènes sont rechargées pour chaque essai. Les graines reproduisent les commandes, pas une navigation exactement identique. Deux graines de confirmation ne démontrent ni gain statistique général ni capacité durable. Les stocks sont initialement préremplis. Le prefab Cart manquant reste une anomalie commune connue. Les effets ne sont pas généralisés à tous les effectifs ni à toutes les répartitions d’opérateurs.
+La correction de continuité est conservée indépendamment du choix de C. Son effet de productivité n’a pas été isolé par une comparaison avant/après. Aucune implantation n’a été optimisée ; les modifications restent locales, sans commit ni push.
+Le contrôle d’énergie est une estimation de trajet avec marge, pas une garantie d’autonomie face aux détours et blocages. La panne de batterie de la référence sur la graine 37 impose de traiter ce risque avant de généraliser la configuration ou d’annoncer une capacité durable.

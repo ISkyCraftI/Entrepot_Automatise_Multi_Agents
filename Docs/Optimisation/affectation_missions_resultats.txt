@@ -1,0 +1,47 @@
+COMPARAISON DES REGLES D’ATTRIBUTION DES MISSIONS - 10 décembre 2026
+
+Hypothèse : une tortue proche à vol d’oiseau peut devoir contourner un obstacle. Une affectation fondée sur le trajet NavMesh peut réduire les détours à vide.
+A = PlusProche, distance directe au carré. B = TrajetNavMesh, longueur estimée du chemin projeté vers l’étagère / vitesse nominale. Les temps ne prédisent ni trafic ni attente opérateur. Les deux règles gardent les mêmes réservations et le même contrôle d’énergie.
+Configuration : 6 robots, 9 opérateurs (3 préparation cartons, 4 étagères, 2 expédition), polyvalence et sécurité actives, 3 lignes ; demande nominale 300 cartons/h sans plafond de file ; enchaînement actif ; même implantation et stock initial.
+Plan fixé avant les essais : graine 7 en A/B, 17 en B/A, 27 en A/B puis répétition de 7 en B/A. Chaque essai : 1200 s simulées dont 300 s de mise en route et 900 s mesurées. Max sans rendu, pas 0,1 s. La première série de trois graines sert à la comparaison principale ; la répétition de 7 vérifie la sensibilité à une relance.
+Référence de code : 8f63c57. Nouvelle option ajoutée en fin d’énumération pour conserver les valeurs existantes. PlusProche reste le choix par défaut. Seuls SimConfig.cs, Scheduler.cs et Turtle.cs sont modifiés pour cette expérience.
+
+RESULTATS PAR PAIRE
+Graine / répétition | A cartons/h | B cartons/h | delta B-A % | A m à vide/carton | B m à vide/carton | Accidents A/B
+7 / 1 | 204.0 | 164.0 | -19.6 | 50.55 | 61.04 | 0/0
+17 / 1 | 132.0 | 160.0 | +21.2 | 59.90 | 59.44 | 0/0
+27 / 1 | 128.0 | 160.0 | +25.0 | 69.32 | 61.96 | 0/0
+7 / 2 | 180.0 | 168.0 | -6.7 | 61.12 | 58.39 | 0/0
+
+COMPARAISON PRINCIPALE - TROIS GRAINES DISTINCTES
+A : 154.67 cartons/h en moyenne ; 58.39 m à vide/carton ; 0 accidents comptabilisés ; batterie min 8.67 %.
+B : 161.33 cartons/h en moyenne ; 60.82 m à vide/carton ; 0 accidents comptabilisés ; batterie min 7.82 %.
+Variation B/A : débit +4.31 % ; mètres à vide/carton +4.16 %. Le ratio de distance agrégé est somme des distances / somme des cartons, et non moyenne des ratios.
+B n’est pas retenue comme amélioration générale à ce stade. Garder A comme référence et examiner les différences entre paires.
+
+REPETITION DE LA GRAINE 7
+A : 204.0 puis 180.0 cartons/h ; 50.55 puis 61.12 m à vide/carton. Ces relances ne sont pas des scénarios indépendants supplémentaires.
+B : 164.0 puis 168.0 cartons/h ; 61.04 puis 58.39 m à vide/carton. Ces relances ne sont pas des scénarios indépendants supplémentaires.
+En incluant les quatre passages, la graine 7 pèse deux fois : A 161.00 contre B 163.00 cartons/h ; A 59.15 contre B 60.19 m à vide/carton. Ce calcul descriptif ne remplace pas trois scénarios indépendants par quatre.
+
+VERIFICATIONS ET MECANISME
+Huit essais complets : fenêtres de 900 s, sécurité active, six robots, mode Max et pas fixe contrôlés, aucune caméra active. Demandes et configurations comparables à chaque paire ; empreinte des emplacements identique dans tous les essais ; empreintes des scripts inchangées pendant la campagne.
+Pour B, les compteurs diagnostiques couvrent la totalité des 1200 s. Un changement de premier choix est mesuré avant les éventuels refus d’énergie ; il ne signifie pas que le robot finalement affecté diffère nécessairement de celui qu’aurait accepté A.
+A_proximite_seed17_rep1 : 33 cartons expédiés dans la fenêtre ; 66 commandes / 103 cartons offerts sur l’essai ; 31 commandes non terminées à la fin ; stock final 136 cartons ; 123 missions attribuées ; 0/0 changements du premier classement ; 0 requêtes de trajet.
+A_proximite_seed27_rep1 : 32 cartons expédiés dans la fenêtre ; 66 commandes / 98 cartons offerts sur l’essai ; 32 commandes non terminées à la fin ; stock final 134 cartons ; 118 missions attribuées ; 0/0 changements du premier classement ; 0 requêtes de trajet.
+A_proximite_seed7_rep1 : 51 cartons expédiés dans la fenêtre ; 66 commandes / 101 cartons offerts sur l’essai ; 20 commandes non terminées à la fin ; stock final 115 cartons ; 161 missions attribuées ; 0/0 changements du premier classement ; 0 requêtes de trajet.
+A_proximite_seed7_rep2 : 45 cartons expédiés dans la fenêtre ; 66 commandes / 101 cartons offerts sur l’essai ; 24 commandes non terminées à la fin ; stock final 130 cartons ; 146 missions attribuées ; 0/0 changements du premier classement ; 0 requêtes de trajet.
+B_navmesh_seed17_rep1 : 40 cartons expédiés dans la fenêtre ; 66 commandes / 103 cartons offerts sur l’essai ; 28 commandes non terminées à la fin ; stock final 120 cartons ; 129 missions attribuées ; 1/129 changements du premier classement ; 158 requêtes de trajet.
+B_navmesh_seed27_rep1 : 40 cartons expédiés dans la fenêtre ; 66 commandes / 98 cartons offerts sur l’essai ; 29 commandes non terminées à la fin ; stock final 131 cartons ; 131 missions attribuées ; 2/131 changements du premier classement ; 173 requêtes de trajet.
+B_navmesh_seed7_rep1 : 41 cartons expédiés dans la fenêtre ; 66 commandes / 101 cartons offerts sur l’essai ; 26 commandes non terminées à la fin ; stock final 132 cartons ; 141 missions attribuées ; 1/141 changements du premier classement ; 179 requêtes de trajet.
+B_navmesh_seed7_rep2 : 42 cartons expédiés dans la fenêtre ; 66 commandes / 101 cartons offerts sur l’essai ; 30 commandes non terminées à la fin ; stock final 123 cartons ; 126 missions attribuées ; 1/126 changements du premier classement ; 168 requêtes de trajet.
+Sur les quatre essais B : 5 changements du premier choix sur 527 décisions avec au moins un candidat, soit 0.95 %. Nombre moyen de candidats disponibles : 1.29. Au moins 376 décisions n’avaient qu’un seul candidat (borne déduite des compteurs). La fréquence des changements aide à situer la portée de cette règle ; elle ne permet pas d’attribuer tous les écarts de débit à ce seul mécanisme.
+
+LIMITES ET TRACABILITE
+Une tentative initiale a été exclue : le lanceur avait appliqué les 300 s de mise en route à la scène précédente et la nouvelle scène avait conservé 120 s. Le fichier interrompu reste archivé. Le lanceur corrigé attend une nouvelle instance de statistiques après chargement et contrôle sa fenêtre avant de valider un essai.
+Un blocage du plugin pendant le rechargement des scripts a précédé les essais ; le redémarrage du seul serveur MCP a rétabli la connexion. Il ne fait pas partie des mesures.
+Les accidents et minima de batterie couvrent tout l’essai ; les distances et débits couvrent les 900 s après mise en route. Les stocks initiaux sont préremplis. Vingt minutes simulées ne démontrent pas un régime durable. Le prefab Cart manquant reste une anomalie commune connue.
+Les graines reproduisent la demande mais ne garantissent pas des trajectoires NavMesh identiques. Trois graines et une relance ne suffisent pas à établir un gain statistique ni à généraliser à d’autres effectifs. Les résultats d’effectifs précédents utilisaient une autre durée : ne pas leur attribuer un écart causé par cet algorithme.
+La graine de configuration pilote les commandes et le générateur du site. D’autres sous-systèmes gardent leurs propres graines fixes ; certaines sont combinées au nom de l’agent. Cette campagne ne constitue donc pas un balayage de tous les aléas possibles.
+Aucune implantation n’a été optimisée. La suite doit rester centrée sur les comportements, en instrumentant les attentes et blocages pour expliquer les écarts avant de combiner d’autres règles.
+Les changements de cette expérience restent locaux ; aucun commit ni push réalisé.

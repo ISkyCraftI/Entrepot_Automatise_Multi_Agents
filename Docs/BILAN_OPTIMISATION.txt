@@ -1,0 +1,56 @@
+BILAN DES OPTIMISATIONS DE COMPORTEMENT — 10 décembre 2026
+
+Configuration de travail retenue : 6 robots, 9 opérateurs (3 préparation cartons, 4 étagères, 2 expédition), polyvalence active, cadence de demande 300 cartons/h et file non plafonnée.
+Conservés : enchaînement des missions avec réserve d’énergie ; choix conjoint étagère–robot ; regroupement des prélèvements par étagère. Circulation de référence et anticipation actuelle des opérateurs. Seuil de reprise à la borne : 30 %.
+L’implantation, les emplacements et les bornes n’ont pas été optimisés. Sur la branche antoine-optimisation, le menu et son bouton Par défaut chargent directement ces paramètres. Le JSON reste disponible pour import/export ; le lancement direct de Main sans session conserve les paramètres de l'inspecteur.
+
+APPROCHE À EXPLIQUER DANS LE RAPPORT
+1. Définir les cinq KPI et contrôler les compteurs avant de comparer.
+2. Formuler une hypothèse : préciser le comportement qui change et le mécanisme attendu.
+3. Comparer à conditions identiques : effectifs, demande, implantation, stock, sécurité et pas simulé. Une seule décision de comportement varie dans une paire.
+4. Répéter sur plusieurs graines, alterner l’ordre, exclure une chauffe identique et contrôler les empreintes des scripts et des emplacements. Une graine fixe ne supprime pas toute variabilité de navigation.
+5. Présenter les moyennes, les différences par graine et les compromis. Ne pas traiter les relances ou confirmations d’une même graine comme de nouvelles graines indépendantes.
+6. Conserver les changements retenus dans la base des études suivantes, avec une configuration exportée. Consigner aussi les essais défavorables.
+
+DÉCISIONS PAR PISTE
+Enchaînement : conservé. Un robot peut reprendre une mission après sa dépose sans retour systématique au chargeur, si son énergie permet la mission et le retour. Trois paires initiales : 92 → 112 cartons/h (+21,7 %) et 82,08 → 62,66 m à vide/carton (-23,7 %). Huit essais au total, dont deux relances de la première graine. Effectifs et demande différents des campagnes finales : ces chiffres restent ceux de cette expérience.
+Dimensionnement : grille initiale de 45 couples (3 à 7 robots, 8 à 16 opérateurs), puis trois finalistes sur trois graines. Base retenue : 6 robots / 9 opérateurs, 196 cartons/h en moyenne dans cette validation, contre 148 pour 4/8 et 140 pour 4/11. Ce classement n’a pas été entièrement refait après le regroupement ; il ne prouve pas un optimum final global.
+Affectation du robot selon trajet NavMesh : non retenue comme amélioration générale. Trois graines : 154,7 → 161,3 cartons/h (+4,3 %), mais 58,39 → 60,82 m à vide/carton (+4,2 %). Huit essais avec une relance par règle. Le choix du robot proche reste la référence.
+Choix conjoint étagère–robot : conservé. La paire est choisie selon le trajet complet robot→étagère→comptoir. Trois graines corrigées : 152 → 161,3 cartons/h (+6,1 %), 63,41 → 50,00 m à vide/carton (-21,1 %). Huit essais corrigés, puis quatre confirmations sur deux nouvelles graines de quarante minutes : 75 → 137 cartons/h, 80,13 → 52,59 m à vide/carton ; une panne de batterie dans la référence limite la portée du gain de cette confirmation. Les données antérieures à la correction restent séparées.
+Recalcul périodique des trajets : non retenu. Huit essais de quarante minutes. Première analyse de trois graines : 114 → 156,7 cartons/h ; remplacer une paire par sa relance inverse le résultat : 163,3 → 118,7. Effet trop sensible aux blocages et aux relances.
+Circulation : huit variantes P (priorité), D (dégagement), R (réservation), PD, PR, DR, PDR et référence. Vingt-quatre essais de sélection puis quatorze confirmations/relances. La meilleure candidate de sélection est le dégagement seul ; les priorités, réservations et leurs combinaisons ne sont pas retenues.
+Dégagement seul avant regroupement : confirmation sur six nouvelles graines, 162 → 167,2 cartons/h (+3,2 %), 13,84 → 7,81 s bloquées/carton (-43,6 %), mais 52,11 → 55,56 m à vide/carton (+6,6 %). IC95 approché du gain de débit [-6,87 ; +17,27] et résultat inversé dans la sensibilité à une relance : désactivé.
+Dégagement avec regroupement : seize essais. Six graines de quinze minutes : 295 → 293,3 cartons/h ; deux graines de trente minutes : 261,6 → 279,6 (+6,9 %), blocage/carton -32,7 % mais distance à vide/carton +6,1 %. Gain non régulier entre durées et graines : dégagement désactivé.
+Regroupement : conservé. Une étagère déjà au comptoir peut servir plusieurs demandes compatibles avant son retour. Seize essais, dont dix réutilisés sous empreintes identiques. Six graines de quinze minutes : 201,7 → 295,0 cartons/h (+46,3 %), 48,42 → 29,76 m à vide/carton (-38,5 %), gain de débit sur les six graines, IC95 approché de la différence [+67,27 ; +119,39] cartons/h. Deux graines de trente minutes : 151,2 → 261,6 cartons/h (+73,0 %), 50,25 → 29,11 m à vide/carton (-42,1 %). Un accident humain avec regroupement contre aucun sans ; maintien choisi explicitement par l’utilisateur. Les confirmations ne sont pas indépendantes.
+Coordination des opérateurs : affectation seulement à l’arrivée non retenue pour C3. Douze essais de dix minutes : débit 258,75 → 298,75 cartons/h (+15,5 %) mais gain incertain, IC95 approché [-36,74 ; +116,74] cartons/h ; attente des nouvelles étagères 1,70 → 12,02 s. L’attente opérateur après sa marche passe de 14,62 à 0 s/carton, mais l’attente est reportée sur les étagères. L’anticipation actuelle reste active. Les confirmations conditionnelles n’ont pas été lancées.
+Recharge : départ à 30 % conservé ; le seuil candidat de 80 % ne satisfait pas tous les critères. Voir recharge_resultats.txt pour les seize essais et le compromis.
+Recharge, chiffres : six graines de quinze minutes, 293,3 → 299,2 cartons/h à 80 %, retours au chargeur 14,26 → 11,90 m/carton ; deux graines de trente minutes, 294 → 288 cartons/h (-2,0 %), retours 11,36 → 11,64 m/carton, temps de recharge active 3,60 → 4,47 s/carton. L’avantage court ne se maintient pas. Aucune batterie nulle ni accident humain compté dans cette campagne.
+Corrections du simulateur conservées : ne pas clore une demande sans prélèvement effectif et reprendre la navigation après levée d’un arrêt de sécurité. Ce sont des corrections de fonctionnement ; aucun gain de débit isolé ne leur est attribué.
+
+OBSERVATION DE LA CONFIGURATION FINALE
+Dans la dernière campagne de recharge, la référence à 30 % correspond à la configuration finale : 293,3 cartons/h sur six essais de quinze minutes et 294 cartons/h sur deux essais de trente minutes. Cela ne mesure pas un gain global par rapport au projet initial à conditions strictement identiques.
+
+PORTÉE DES CINQ KPI
+C1 : cartons effectivement rangés dans les étagères par heure.
+C2 : cartons effectivement expédiés par heure, comme indicateur aval du prélèvement.
+C3 : temps entre une nouvelle dépose physique d’étagère au poste et le début du traitement. Une réutilisation sur place ne compte pas comme nouvelle arrivée.
+C4 : distance réellement parcourue à vide par carton expédié ; pas une mesure directe du temps à vide.
+C5 : secondes d’immobilité avec intention de déplacement, au-delà des deux premières secondes ; ratios par carton et ventilation humain/autres.
+
+LIMITES À CONSERVER DANS LE RAPPORT
+Les pourcentages des campagnes successives ne s’additionnent pas. Les fenêtres, graines, sources et parfois effectifs changent entre les campagnes ; leurs moyennes ne sont pas fusionnées.
+Le débit cible de 300 cartons/h n’est pas une capacité durable démontrée. Les stocks initiaux sont partiellement préremplis, et les essais restent courts.
+Les accidents robot–humain sont conservés dans les preuves. L’utilisateur a choisi qu’ils ne bloquent pas les dernières décisions expérimentales ; cela ne valide pas la sécurité du modèle.
+Le prefab Cart manquant connu reste une anomalie de scène documentée. Aucune autre erreur de console n’est tolérée dans les dernières campagnes.
+Le présent bilan accompagne la publication sur la branche antoine-optimisation. Les résultats détaillés ci-dessous sont dans Docs/Optimisation ; main reste inchangée.
+
+FICHIERS À CONSULTER (rapports dans Docs/Optimisation, configuration dans Configs)
+configuration_comportements_300.json : configuration finale de travail.
+resultats_tests_retour_20261209.txt : enchaînement.
+dimensionnement_300_resultats.txt et dimensionnement_300_tableau.html : grille et finalistes.
+affectation_missions_resultats.txt : choix du robot.
+choix_conjoint_validation_resultats.txt : choix conjoint corrigé.
+circulation_resultats.txt et lots_resultats.txt : circulation et ajout du dégagement au regroupement.
+regroupement_validation_resultats.txt : gain propre du regroupement.
+coordination_resultats.txt : anticipation contre affectation à l’arrivée.
+recharge_resultats.txt : départ à 30 % contre 80 %.

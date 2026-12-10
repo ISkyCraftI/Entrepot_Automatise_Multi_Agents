@@ -139,7 +139,10 @@ namespace Entrepot.UI
             Float("Vitesse des robots (m/s)", ref c.vitesseRobots, 0.2f, 2f, 0.1f);
             Float("Consommation batterie (% / m)", ref c.consoBatterieParMetre, 0f, 2f, 0.05f);
             Choix("Choix du robot", ref c.choixRobot);
+            Choix("Coordination des passages", ref c.circulation);
+            c.choixConjointExpedition = GUILayout.Toggle(c.choixConjointExpedition, " Choix conjoint étagère et robot pour l'expédition");
             c.enchainerMissions = GUILayout.Toggle(c.enchainerMissions, " Enchaîner les missions si la batterie le permet");
+            c.recalculTrajetSiBloque = GUILayout.Toggle(c.recalculTrajetSiBloque, " Recalculer le trajet après huit secondes sans progression");
             c.securiteRobots = GUILayout.Toggle(c.securiteRobots, " Sécurité robots (ralentit / s'arrête devant un humain)");
             Int("Étagères mobiles", ref c.nbEtageres, 1, 80);
             Int("Dont pleines au départ (« faites la veille »)", ref c.etageresPreRemplies, 0, c.nbEtageres);
@@ -177,7 +180,7 @@ namespace Entrepot.UI
                 try { _cfg.Enregistrer(path); _message = "Configuration enregistrée : " + path; }
                 catch (Exception e) { _message = "<color=red>Export impossible : " + e.Message + "</color>"; }
             }
-            if (GUILayout.Button("Par défaut", GUILayout.Width(90))) { _cfg = new SimConfig(); _message = "Configuration de référence rechargée."; }
+            if (GUILayout.Button("Par défaut", GUILayout.Width(90))) { _cfg = new SimConfig(); _message = "Configuration optimisée rechargée."; }
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             GUILayout.Label("Importer", GUILayout.Width(100));

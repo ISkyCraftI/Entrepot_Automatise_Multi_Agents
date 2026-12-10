@@ -3,9 +3,18 @@ using System;
 using Entrepot.Humains;
 using UnityEngine;
 using UnityEngine.AI;
+using Entrepot.Simulation;
 
 namespace Entrepot.Amr
 {
+    /// <summary>Horodatages d'une mission terminée, sans modifier la machine à états.</summary>
+    [Serializable]
+    public sealed class MissionTiming
+    {
+        public string ShelfName, DestinationKind;
+        public float AssignedAt, AtShelf, PickedAt, AtDestination, CompletedAt;
+    }
+
     /// <summary>
     /// Robot-tortue (AMR) : il passe sous une étagère, la soulève, la porte jusqu'à un emplacement et la repose.
     /// Pendant le transport, l'étagère tourne doucement vers l'orientation de l'emplacement d'arrivée ;
@@ -51,7 +60,8 @@ namespace Entrepot.Amr
         public Shelf carriedShelf;
 
         public State CurrentState { get; private set; } = State.Idle;
-        public bool IsAvailable => (CurrentState == State.Idle || CurrentState == State.AttenteMission) && batterie >= _minBatteryForJob && _pauseUntil <= Time.time;
+        public bool IsAvailable => (CurrentState == State.Idle || CurrentState == State.AttenteMission) &&
+            batterie >= (CurrentState == State.Idle ? Mathf.Max(_minBatteryForJob, ChargeReleaseLevel) : _minBatteryForJob) && _pauseUntil <= Time.time;
         public float DistanceTravelled { get; private set; }
         /// <summary>Mètres parcourus au sol, séparés selon la présence d'une étagère.</summary>
         public float EmptyDistanceTravelled { get; private set; }
@@ -59,11 +69,39 @@ namespace Entrepot.Amr
         /// <summary>Sous-ensemble de la distance à vide consacré au retour au chargeur.</summary>
         public float ReturnDistanceTravelled { get; private set; }
         public int JobsDone { get; private set; }
+        public System.Collections.Generic.List<MissionTiming> CompletedMissions { get; } = new System.Collections.Generic.List<MissionTiming>();
+        public float CurrentMissionAssignedAt => _mission != null ? _mission.AssignedAt : -1f;
         public bool ChainJobs { get; set; }
+        public bool ReplanWhenStalled { get; set; }
+        public TrafficStrategy TrafficPolicy { get; set; }
+        public bool TrafficHolding { get; internal set; }
+        public bool TrafficDetouring { get; internal set; }
+        public float TrafficWaitTime { get; private set; }
+        internal NavMeshAgent Navigation => _agent;
+        internal Vector3 MissionGoal => TravelGoal;
+        internal float StalledFor => _noProgressFor;
+        internal bool CanNavigate => CurrentState == State.VersEtagere || CurrentState == State.Transport || CurrentState == State.RetourChargeur;
+        internal bool HumanSafetyHold => _safetyHold;
+        internal void ResetNavigationProgress() { _bestRemaining = float.PositiveInfinity; _noProgressFor = 0f; }
+        public int PathReplans { get; private set; }
+        /// <summary>Temps dans un état de déplacement ; exclut levage, dépose et recharge.</summary>
+        public float TravelTime { get; private set; }
+        /// <summary>Arrêt à moins de 0,05 m/s au-delà de deux secondes consécutives.</summary>
+        public float BlockedTravelTime { get; private set; }
+        public float HumanSafetyBlockedTime { get; private set; }
+        /// <summary>Autres arrêts : la cause (trafic, chemin, batterie…) reste à diagnostiquer.</summary>
+        public float OtherBlockedTime { get; private set; }
+        public float NoProgressTime { get; private set; }
         public int ChainedJobs { get; private set; }
         public int EnergyRejectedJobs { get; private set; }
         public float MinimumBattery { get; private set; } = 100f;
         public float ChargingTime { get; private set; }
+        /// <summary>Seuil de départ à la borne ; le seuil d'enchaînement reste inchangé.</summary>
+        public float ChargeReleaseLevel { get; set; } = 30f;
+        public float ActiveChargingTime { get; private set; }
+        public float ChargeEnergyAdded { get; private set; }
+        public int ChargeReturns { get; private set; }
+        public int ChargeVisits { get; private set; }
         public bool YieldingToHuman { get; private set; }
         public Vector3 Home => _home;
         /// <summary>Temps passé en mission (hors attente au chargeur), pour le taux d'utilisation.</summary>
@@ -86,6 +124,10 @@ namespace Entrepot.Amr
         private float _pauseUntil;
         private float _lastFactor = 1f;
         private bool _safetyHold;
+        private MissionTiming _mission;
+        private State _progressState = State.Idle;
+        private float _bestRemaining = float.PositiveInfinity;
+        private float _noProgressFor, _stoppedFor, _lastReplanAt;
 
         private void Awake()
         {
@@ -97,6 +139,9 @@ namespace Entrepot.Amr
             if (_lift != null) _liftRest = _lift.localPosition;
         }
 
+        private void OnEnable() => RobotTraffic.Register(this);
+        private void OnDisable() => RobotTraffic.Unregister(this);
+
         /// <summary>Nouvelle mission : aller chercher <paramref name="shelf"/> et la poser sur <paramref name="destination"/>.</summary>
         public bool Assign(Shelf shelf, ShelfSlot destination, Action<Turtle> onDone = null)
         {
@@ -105,6 +150,8 @@ namespace Entrepot.Amr
             { EnergyRejectedJobs++; return false; }
             if (CurrentState == State.AttenteMission) ChainedJobs++;
             _target = shelf; _destination = destination; _onDone = onDone;
+            _mission = new MissionTiming { ShelfName = shelf.name, DestinationKind = destination.Kind.ToString(),
+                AssignedAt = Time.time, AtShelf = -1f, PickedAt = -1f, AtDestination = -1f, CompletedAt = -1f };
             shelf.Reserved = true;
             destination.Reserved = true;
             shelf.SetObstacle(false);
@@ -130,6 +177,26 @@ namespace Entrepot.Amr
             return length;
         }
 
+        /// <summary>
+        /// Temps nominal pour rejoindre l'étagère, sans anticipation du trafic.
+        /// Le même calcul de trajet sert déjà au contrôle de réserve de batterie.
+        /// </summary>
+        public float EstimatedPickupSeconds(Shelf shelf)
+        {
+            if (!IsAvailable || shelf == null || _agent == null || !_agent.isOnNavMesh || _speed <= 0f)
+                return float.PositiveInfinity;
+            return EstimatedPathLength(transform.position, shelf.transform.position) / _speed;
+        }
+
+        /// <summary>Trajet robot → étagère → destination et deux manutentions, hors trafic.</summary>
+        public float EstimatedMissionSeconds(Shelf shelf, ShelfSlot destination)
+        {
+            if (destination == null) return float.PositiveInfinity;
+            float pickup = EstimatedPickupSeconds(shelf);
+            if (float.IsPositiveInfinity(pickup)) return pickup;
+            return pickup + EstimatedPathLength(shelf.transform.position, destination.transform.position) / _speed + 2f * _liftTime;
+        }
+
         private bool CanCompleteAndReturn(Vector3 shelf, Vector3 destination)
         {
             float length = EstimatedPathLength(transform.position, shelf) + EstimatedPathLength(shelf, destination)
@@ -139,13 +206,55 @@ namespace Entrepot.Amr
 
         private void ReturnHome()
         {
+            ChargeReturns++;
             _agent.isStopped = false;
             _agent.SetDestination(_home);
             CurrentState = State.RetourChargeur;
         }
 
         private static Vector3 Flat(Vector3 p) => new Vector3(p.x, 0f, p.z);
-        private bool Arrived(float tol) => !_agent.pathPending && _agent.remainingDistance <= tol;
+        private Vector3 TravelGoal => CurrentState == State.VersEtagere && _target != null ? _target.transform.position
+            : CurrentState == State.Transport && _destination != null ? _destination.transform.position : _home;
+
+        // remainingDistance peut décrire un ancien chemin ou seulement un chemin partiel.
+        // Valider la proximité du vrai but avant le levage, la dépose ou la recharge.
+        private bool Arrived(float tol) => !_agent.pathPending && Flat(transform.position - TravelGoal).sqrMagnitude <= tol * tol;
+
+        private void ObserveTravel(float dt, float speedNow)
+        {
+            bool travelling = CurrentState == State.VersEtagere || CurrentState == State.Transport || CurrentState == State.RetourChargeur;
+            if (_progressState != CurrentState)
+            {
+                _progressState = CurrentState; _bestRemaining = float.PositiveInfinity;
+                _noProgressFor = 0f; _stoppedFor = 0f; _lastReplanAt = Time.time;
+            }
+            if (!travelling) return;
+            TravelTime += dt;
+            _stoppedFor = speedNow < 0.05f ? _stoppedFor + dt : 0f;
+            if (_stoppedFor > 2f)
+            {
+                BlockedTravelTime += dt;
+                if (_safetyHold && batterie > 0f && _pauseUntil <= Time.time) HumanSafetyBlockedTime += dt;
+                else OtherBlockedTime += dt;
+            }
+            // Un chemin complet donne une distance tenant compte des détours.
+            // Sinon, suivre la distance au but en attendant un chemin valide.
+            float remaining = !_agent.pathPending && _agent.hasPath && _agent.pathStatus == NavMeshPathStatus.PathComplete
+                ? _agent.remainingDistance : Vector3.Distance(Flat(transform.position), Flat(TravelGoal));
+            if (remaining < _bestRemaining - 0.2f)
+            { _bestRemaining = remaining; _noProgressFor = 0f; }
+            else _noProgressFor += dt;
+            if (_noProgressFor >= 8f) NoProgressTime += dt;
+            // Conserver la mission, la charge et ses réservations. La sécurité humaine
+            // garde la priorité ; aucun déplacement forcé ni recharge hors de la borne.
+            if (ReplanWhenStalled && _noProgressFor >= 8f && Time.time - _lastReplanAt >= 8f &&
+                !_agent.pathPending && !_safetyHold && batterie > 0f)
+            {
+                _agent.SetDestination(Flat(TravelGoal));
+                _lastReplanAt = Time.time;
+                PathReplans++;
+            }
+        }
 
         private void Update()
         {
@@ -162,6 +271,13 @@ namespace Entrepot.Amr
 
             MinimumBattery = Mathf.Min(MinimumBattery, batterie);
             UpdateSafety(speedNow);
+            ObserveTravel(dt, speedNow);
+            RobotTraffic.Tick();
+            if (TrafficHolding)
+            {
+                TrafficWaitTime += dt;
+                if (!_safetyHold) { _agent.isStopped = true; _agent.velocity = Vector3.zero; }
+            }
 
             if (_leaving != null)
             {
@@ -179,15 +295,21 @@ namespace Entrepot.Amr
                     Quaternion.RotateTowards(carriedShelf.transform.rotation, target, 45f * dt));
             }
 
+            // Une manœuvre garde la mission et sa charge ; seul son trajet est temporaire.
+            // Ne pas déclarer une arrivée au but de mission pendant le dégagement.
+            if (CanNavigate && (TrafficHolding || TrafficDetouring)) return;
             switch (CurrentState)
             {
                 case State.Idle:
                     ChargingTime += dt;
+                    float beforeCharge = batterie;
+                    if (batterie < 100f) ActiveChargingTime += dt;
                     batterie = Mathf.Min(100f, batterie + _chargeRate * dt);
+                    ChargeEnergyAdded += batterie - beforeCharge;
                     break;
 
                 case State.VersEtagere:
-                    if (Arrived(0.6f)) { _agent.isStopped = true; _agent.velocity = Vector3.zero; _timer = 0f; CurrentState = State.Levage; }
+                    if (Arrived(0.6f)) { if (_mission != null) _mission.AtShelf = Time.time; _agent.isStopped = true; _agent.velocity = Vector3.zero; _timer = 0f; CurrentState = State.Levage; }
                     break;
 
                 case State.Levage:
@@ -195,6 +317,7 @@ namespace Entrepot.Amr
                     SetLift(Mathf.Clamp01(_timer / _liftTime));
                     if (_timer < _liftTime) break;
                     batterie -= _consumptionPerLift;
+                    if (_mission != null) _mission.PickedAt = Time.time;
                     carriedShelf = _target;
                     _shelfOffset = Flat(_target.transform.position - transform.position);
                     if (_target.Slot != null) { _target.Slot.Occupant = null; _target.Slot = null; }
@@ -208,6 +331,7 @@ namespace Entrepot.Amr
                     _shelfOffset = Vector3.MoveTowards(_shelfOffset, Vector3.zero, 0.2f * dt);
                     if (Arrived(_destination.Tolerance))
                     {
+                        if (_mission != null) _mission.AtDestination = Time.time;
                         _agent.isStopped = true; _agent.velocity = Vector3.zero; _timer = 0f;
                         _dropFrom = carriedShelf.transform.position; _dropFromRot = carriedShelf.transform.rotation;
                         CurrentState = State.Depose;
@@ -230,6 +354,7 @@ namespace Entrepot.Amr
                     _destination.Occupant = shelf;
                     _destination.Reserved = false;
                     _leaving = shelf;
+                    if (_mission != null) { _mission.CompletedAt = Time.time; CompletedMissions.Add(_mission); _mission = null; }
                     JobsDone++;
                     var cb = _onDone; _onDone = null; _target = null; _destination = null;
                     if (ChainJobs && batterie >= _minBatteryForJob)
@@ -249,7 +374,7 @@ namespace Entrepot.Amr
                     break;
 
                 case State.RetourChargeur:
-                    if (Arrived(0.25f)) CurrentState = State.Idle;
+                    if (Arrived(0.25f)) { ChargeVisits++; CurrentState = State.Idle; }
                     break;
             }
         }
@@ -283,7 +408,8 @@ namespace Entrepot.Amr
             var intent = _agent.hasPath ? _agent.steeringTarget - transform.position : Vector3.zero;
             intent.y = 0f;
             intent = intent.sqrMagnitude > 1e-4f ? intent.normalized : fwd;
-            bool moving = _agent.hasPath && (CurrentState == State.VersEtagere || CurrentState == State.Transport || CurrentState == State.RetourChargeur);
+            bool travelling = CurrentState == State.VersEtagere || CurrentState == State.Transport || CurrentState == State.RetourChargeur;
+            bool moving = _agent.hasPath && travelling;
             float factor = 1f;
             foreach (var h in HumanAgent.All)
             {
@@ -339,11 +465,18 @@ namespace Entrepot.Amr
             if (factor == 0f)
             {
                 _agent.velocity = Vector3.zero;
-                if (moving && !_agent.isStopped) { _agent.isStopped = true; _safetyHold = true; }
+                if (travelling) { _agent.isStopped = true; _safetyHold = true; }
             }
-            else if (_safetyHold) { _safetyHold = false; if (moving) _agent.isStopped = false; }
-            // Freinage franc : sans cela, l'accélération limitée de l'agent garde la vitesse d'avant pendant plusieurs images.
-            else if (_agent.velocity.sqrMagnitude > _agent.speed * _agent.speed) _agent.velocity = _agent.velocity.normalized * _agent.speed;
+            else
+            {
+                // hasPath peut être temporairement faux pendant un recalcul NavMesh.
+                // L'état de mission décide de la reprise, sinon un arrêt peut rester
+                // verrouillé après la disparition du danger et du marqueur _safetyHold.
+                _safetyHold = false;
+                if (travelling) _agent.isStopped = false;
+                // Freinage franc malgré l'accélération limitée de l'agent.
+                if (_agent.velocity.sqrMagnitude > _agent.speed * _agent.speed) _agent.velocity = _agent.velocity.normalized * _agent.speed;
+            }
         }
 
         private void SetLift(float t)

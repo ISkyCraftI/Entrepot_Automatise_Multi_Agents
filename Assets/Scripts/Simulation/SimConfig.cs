@@ -11,21 +11,25 @@ namespace Entrepot.Simulation
     /// <summary>À quel poste de préparation envoyer un bac.</summary>
     public enum PosteStrategy { MoinsCharge, Tourniquet }
     /// <summary>Quel robot reçoit une mission.</summary>
-    public enum RobotStrategy { PlusProche, MeilleureBatterie }
+    public enum RobotStrategy { PlusProche, MeilleureBatterie, TrajetNavMesh }
+    /// <summary>Plan factoriel : priorité (1), dégagement (2), réservation (4).</summary>
+    [Flags]
+    public enum TrafficStrategy { Reference = 0, Priorite = 1, Degagement = 2, PrioriteDegagement = 3,
+        Reservation = 4, PrioriteReservation = 5, DegagementReservation = 6, Tous = 7 }
     public enum Objectif { SecuritePuisCout, DebitMaximal }
 
     /// <summary>
     /// Tous les paramètres d'une simulation. Sérialisable en JSON (import/export depuis le menu).
-    /// Les valeurs par défaut sont la configuration de référence de l'équipe.
+    /// Les valeurs par défaut sont la configuration retenue sur la branche d'optimisation.
     /// </summary>
     [Serializable]
     public sealed class SimConfig
     {
-        public string nom = "Configuration de référence";
+        public string nom = "Comportements 300 — regroupement, recharge 30 %";
 
         [Header("Humains")]
         public int preparateursCartons = 3;     // postes de préparation (mezzanine)
-        public int preparateursEtageres = 7;    // carrousel → étagères
+        public int preparateursEtageres = 4;    // carrousel → étagères
         public int preparateursCommandes = 2;   // comptoirs de rendu
         [Tooltip("Les préparateurs d'étagères et de commandes prennent l'autre rôle quand le leur n'a pas de travail.")]
         public bool polyvalence = true;
@@ -38,10 +42,14 @@ namespace Entrepot.Simulation
         public int articlesParCarton = 4;
 
         [Header("Robots et étagères")]
-        public int nbRobots = 4;
-        public bool enchainerMissions = false;
+        public int nbRobots = 6;
+        public bool enchainerMissions = true;
+        [Range(30f, 100f)] public float repriseApresCharge = 30f;
+        /// <summary>Recalculer le trajet après huit secondes sans progression, hors arrêt de sécurité.</summary>
+        public bool recalculTrajetSiBloque = false;
+        public TrafficStrategy circulation = TrafficStrategy.Reference;
         /// <summary>Essais comparatifs : ne pas réduire la demande quand la file est pleine.</summary>
-        public bool demandeNonPlafonnee = false;
+        public bool demandeNonPlafonnee = true;
         public float vitesseRobots = 1.0f;
         public float consoBatterieParMetre = 0.2f;
         public int nbEtageres = 22;
@@ -59,20 +67,24 @@ namespace Entrepot.Simulation
 
         [Header("Commandes")]
         [Tooltip("Débit visé : cartons expédiés aux comptoirs par heure. Fixe aussi la cadence d'arrivée des commandes.")]
-        public int cartonsParHeureCible = 120;
+        public int cartonsParHeureCible = 300;
         public int produitsParCommandeMin = 1;
         public int produitsParCommandeMax = 2;
 
         [Header("Stratégies")]
         public RangementStrategy rangement = RangementStrategy.PlusRemplieDAbord;
-        public ExpeditionStrategy expedition = ExpeditionStrategy.UnCartonParProduit;
+        public ExpeditionStrategy expedition = ExpeditionStrategy.LotParEtagere;
         public PosteStrategy choixPoste = PosteStrategy.MoinsCharge;
         public RobotStrategy choixRobot = RobotStrategy.PlusProche;
+        /// <summary>À l'expédition, choisir ensemble l'étagère et le robot selon le trajet complet.</summary>
+        public bool choixConjointExpedition = true;
+        /// <summary>Affecter un opérateur d'expédition seulement après la dépose physique de l'étagère.</summary>
+        public bool operateursApresArrivee = false;
 
         [Header("Sécurité")]
         public bool securiteRobots = true;
 
-        public int seed = 7;
+        public int seed = 37;
 
         /// <summary>Coût de la configuration (pour l'optimisation) : un humain = 1, un robot = 0,6, une ligne ouverte = 0,3.</summary>
         public float Cout => TotalHumains + 0.6f * nbRobots + 0.3f * lignesOuvertes;
@@ -85,6 +97,7 @@ namespace Entrepot.Simulation
             preparateursCommandes = Mathf.Clamp(preparateursCommandes, 0, 20);
             lignesOuvertes = Mathf.Clamp(lignesOuvertes, 1, 4);
             nbRobots = Mathf.Clamp(nbRobots, 0, 20);
+            repriseApresCharge = Mathf.Clamp(repriseApresCharge, 30f, 100f);
             nbEtageres = Mathf.Clamp(nbEtageres, 1, 80);
             etageresPreRemplies = Mathf.Clamp(etageresPreRemplies, 0, nbEtageres);
             nbComptoirs = Mathf.Clamp(nbComptoirs, 1, 6);

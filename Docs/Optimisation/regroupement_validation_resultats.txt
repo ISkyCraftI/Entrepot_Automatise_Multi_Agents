@@ -1,0 +1,27 @@
+Validation du regroupement — 10 décembre 2026
+
+Regroupement non adopté par défaut. Dégagement désactivé dans les deux versions.
+Seule la stratégie de prélèvement change. Base cumulative : enchaînement et choix conjoint étagère–robot actifs, 6 robots, 9 opérateurs, demande 300 cartons/h non plafonnée. Ni implantation, ni recharge, ni coordination opérateurs modifiées.
+12 essais de 15 minutes (3 minutes de chauffe) sur six graines ; 4 essais de 30 minutes (5 minutes de chauffe) sur les deux premières graines. Vitesse Max sans rendu, pas 0,1 s. Dix essais réutilisés à l’identique, six nouveaux.
+Ces essais de quinze et trente minutes sont exploratoires. Les confirmations ne constituent pas deux graines indépendantes supplémentaires. Un stock initial prérempli ne démontre pas une capacité durable. Les essais Unity peuvent varier malgré une graine fixe.
+
+Durée | Version | Cartons expédiés/h | Blocage s/carton | À vide m/carton | C1 rangés/h | C3 attente s | Accidents humains | Batteries nulles
+15 min | Sans regroupement | 201.67 | 6.49 | 48.42 | 340.83 | 1.80 | 0 | 0
+15 min | Avec regroupement | 295.00 | 5.09 | 29.76 | 337.50 | 1.34 | 1 | 0
+30 min | Sans regroupement | 151.20 | 14.56 | 50.25 | 195.60 | 1.11 | 0 | 0
+30 min | Avec regroupement | 261.60 | 7.32 | 29.11 | 339.60 | 3.26 | 0 | 0
+
+Gain apparié sur six graines : +93.33 cartons/h ; IC95 approché [+67.27 ; +119.39] ; 6/6 graines sans baisse.
+Graine 207 : 210.0 → 300.0 cartons/h.
+Graine 217 : 195.0 → 285.0 cartons/h.
+Graine 227 : 165.0 → 290.0 cartons/h.
+Graine 237 : 205.0 → 310.0 cartons/h.
+Graine 247 : 200.0 → 250.0 cartons/h.
+Graine 257 : 235.0 → 335.0 cartons/h.
+
+Critère fixé avant les essais complémentaires (après consultation des essais réutilisés) :
+Critère fixé avant les six essais complémentaires, après les essais réutilisés : gain apparié de débit avec IC95 Student entièrement positif, au moins quatre graines sur six sans baisse, pas d’inversion du gain moyen sur les deux graines prolongées, distance à vide par carton non accrue sur les deux durées, pas davantage d’accidents humains ou de batteries nulles sur chaque durée. Sinon regroupement non adopté par défaut.
+{"gain_ci_positive": true, "at_least_four_without_drop": true, "long_gain_not_reversed": true, "empty_distance_short_not_increased": true, "empty_distance_long_not_increased": true, "accidents_not_increased": false, "battery_faults_not_increased": true}
+Les accidents robot–humain sont conservés dans les résultats, pas exclus des moyennes. Le passage des contrôles de cohérence ne valide pas la sécurité du système.
+C1 compte les cartons effectivement rangés. C2 utilise les cartons réellement expédiés. C3 porte uniquement sur les nouvelles arrivées physiques d’étagères au poste. C4 mesure la distance à vide, pas le temps à vide. C5 mesure les arrêts au-delà des deux premières secondes d’un déplacement. Ratios calculés à partir des sommes de chaque groupe.
+Les demandes, emplacements, configurations et sources sont vérifiés dans chaque paire. Les seules erreurs de console tolérées sont le prefab Cart manquant connu et son récapitulatif exact. Aucun script Unity modifié pour ces essais.

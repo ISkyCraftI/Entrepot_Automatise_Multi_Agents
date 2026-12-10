@@ -1,0 +1,26 @@
+Coordination des opérateurs — 10 décembre 2026
+
+Anticipation actuelle conservée. Regroupement actif et dégagement désactivé dans les deux versions.
+La candidate réserve un opérateur seulement lorsque la bonne étagère est physiquement déposée au poste. Avant cela, il peut prendre une autre tâche. L’anticipation actuelle autorise la réservation pendant le transport.
+Six graines, deux versions, essais de dix minutes dont deux de chauffe. Max sans rendu, pas 0,1 s. Les essais de vingt minutes sont exécutés uniquement si les critères courts sont satisfaits.
+Effectifs : six robots et neuf opérateurs. Enchaînement et choix conjoint actifs. Demande 300 cartons/h non plafonnée. Implantation, effectifs et recharge inchangés. Tous les essais utilisent les mêmes scripts, dont les compteurs d’attente ajoutés aux deux versions.
+
+Durée | Version | Cartons expédiés/h | C3 attente étagère s | Attente opérateur s/carton | Blocage robot s/carton | À vide m/carton | C1 rangés/h | Accidents humains | Batteries nulles
+10 min | Anticipation actuelle | 258.75 | 1.70 | 14.62 | 6.23 | 33.73 | 296.25 | 0 | 0
+10 min | Affectation à l’arrivée | 298.75 | 12.02 | 0.00 | 0.93 | 31.45 | 292.50 | 0 | 0
+
+Débit, différence appariée : +40.00 cartons/h ; IC95 approché [-36.74 ; +116.74].
+Critères courts : {"c3_drop_10_percent": false, "throughput_noninferior": false, "empty_distance_within_5_percent": true, "operator_wait_not_increased": true, "battery_faults_not_increased": true}
+Graine 307 : 127.5 → 307.5 cartons/h.
+Graine 317 : 300.0 → 307.5 cartons/h.
+Graine 327 : 270.0 → 270.0 cartons/h.
+Graine 337 : 255.0 → 240.0 cartons/h.
+Graine 347 : 277.5 → 337.5 cartons/h.
+Graine 357 : 322.5 → 330.0 cartons/h.
+Les essais prolongés ne sont pas exécutés : la candidate échoue aux critères courts fixés avant les résultats.
+
+Objectif C3 : baisse de l’attente moyenne des nouvelles étagères d’au moins 10 % sur six graines courtes. IC95 de Student du gain de débit apparié avec borne basse >= -5 cartons/h (marge exploratoire de non-infériorité), distance à vide par carton <= +5 %, attente des opérateurs par carton non accrue et pas davantage de batteries nulles. Si un critère échoue, arrêter après les essais courts et conserver l’anticipation. Sinon prolonger deux graines à 20 minutes : attente C3 non accrue, débit moyen au moins référence-5 cartons/h, distance à vide <=+5 %, pas davantage de batteries nulles.
+À la demande explicite de l’utilisateur, les accidents sont conservés dans le bilan mais ne bloquent pas le choix expérimental. La sécurité reste active dans toutes les versions.
+Attente opérateur : immobilisation au poste après sa marche, dans la boucle d’attente d’une étagère. Ce compteur ne comprend ni marche ni manipulation. C3 : début de traitement moins arrivée pour les nouveaux transports uniquement. Le gain structurel sur l’attente opérateur n’est utile que si C3 et le débit restent acceptables.
+Les accidents sont documentés sans être un critère bloquant à la demande de l’utilisateur. Ils ne démontrent pas la sécurité du modèle. La sécurité robot–humain reste activée.
+C1 rangements réels ; C2 expéditions réelles ; C4 mètres à vide, pas temps à vide ; C5 arrêts en déplacement. Ratios calculés sur les sommes. Les durées et le stock initial ne prouvent pas une capacité durable. Les tests longs sur deux graines ne sont pas indépendants.

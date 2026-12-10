@@ -1,0 +1,70 @@
+Comparaison des stratégies de circulation — 10 décembre 2026
+
+Décision : ne pas remplacer la référence : T2, meilleure alternative de sélection, ne satisfait pas tous les critères de confirmation.
+
+Protocole : 6 robots, 9 opérateurs, demande non plafonnée de 300 cartons/h. Enchaînement et choix conjoint actifs. Recalcul périodique antérieur désactivé. Implantation inchangée.
+Plan factoriel complet 2³ : priorité P, dégagement D et réservation R. Huit variantes, chacune testée sur les graines 7,47,67 pendant 15 min dont 3 min de chauffe (12 min mesurées).
+Confirmation : meilleure alternative et référence, six nouvelles graines 107,117,127,137,147,157, pendant 30 min dont 5 min de chauffe (25 min mesurées). Répétition de 107 en ordre inverse. 38 essais complets du plan court, 13 h simulées, tous en Max sans rendu, pas 0,1 s.
+
+Sélection :
+Variante | P D R | Débit moyen /h | Médiane /h | Minimum /h | Arrêt s/carton | À vide m/carton | Accidents humains | Robots à batterie nulle
+T0 | non non non | 176.67 | 180.00 | 160.00 | 13.22 | 52.42 | 0 | 0
+T1 | oui non non | 80.00 | 65.00 | 5.00 | 99.00 | 75.46 | 0 | 0
+T2 | non oui non | 190.00 | 190.00 | 175.00 | 6.94 | 50.36 | 0 | 0
+T3 | oui oui non | 163.33 | 160.00 | 145.00 | 21.86 | 55.49 | 1 | 0
+T4 | non non oui | 40.00 | 0.00 | 0.00 | 446.85 | 41.74 | 0 | 0
+T5 | oui non oui | 13.33 | 15.00 | 5.00 | 1415.90 | 64.74 | 0 | 0
+T6 | non oui oui | 113.33 | 135.00 | 70.00 | 72.94 | 48.00 | 0 | 0
+T7 | oui oui oui | 20.00 | 15.00 | 10.00 | 823.52 | 71.98 | 0 | 0
+
+Alternative sélectionnée : T2. Règle fixée avant les résultats : accidents, pannes, débit moyen décroissant, blocage/carton, distance à vide/carton, nombre de mécanismes. Les données de sélection ne sont pas une confirmation indépendante.
+
+Confirmation de chaque paire :
+Graine | Répétition | Référence cartons/h | Candidate cartons/h | Différence cartons/h | Référence arrêt s/carton | Candidate arrêt s/carton
+107 | 1 | 160.80 | 168.00 | +7.20 | 6.51 | 6.18
+107 | 2 | 192.00 | 163.20 | -28.80 | 3.78 | 3.79
+117 | 1 | 177.60 | 172.80 | -4.80 | 6.57 | 5.15
+127 | 1 | 156.00 | 175.20 | +19.20 | 20.33 | 9.41
+137 | 1 | 165.60 | 153.60 | -12.00 | 6.26 | 8.34
+147 | 1 | 151.20 | 160.80 | +9.60 | 25.31 | 8.98
+157 | 1 | 160.80 | 172.80 | +12.00 | 19.93 | 8.85
+
+Analyse principale : six graines indépendantes, répétition 1.
+T0_reference : 162.00 cartons/h en moyenne ; médiane 160.80 ; 13.84 secondes bloquées/carton ; 52.11 mètres à vide/carton ; 0 accident(s) humain(s) ; 0 robot(s) à batterie nulle ; minimum de batterie 7.52 %.
+Suivi complémentaire : C1 193.20 cartons effectivement rangés/h ; C3 0.97 s d’attente moyenne sur 406 traitements démarrés dans la fenêtre.
+T2_degagement : 167.20 cartons/h en moyenne ; médiane 170.40 ; 7.81 secondes bloquées/carton ; 55.56 mètres à vide/carton ; 0 accident(s) humain(s) ; 0 robot(s) à batterie nulle ; minimum de batterie 2.67 %.
+Suivi complémentaire : C1 208.00 cartons effectivement rangés/h ; C3 1.00 s d’attente moyenne sur 417 traitements démarrés dans la fenêtre.
+
+Sensibilité : remplacement de 107 initiale par sa répétition, six graines toujours.
+T0_reference : 167.20 cartons/h en moyenne ; médiane 163.20 ; 13.09 secondes bloquées/carton ; 51.22 mètres à vide/carton ; 0 accident(s) humain(s) ; 0 robot(s) à batterie nulle ; minimum de batterie 7.52 %.
+Suivi complémentaire : C1 190.00 cartons effectivement rangés/h ; C3 1.00 s d’attente moyenne sur 419 traitements démarrés dans la fenêtre.
+T2_degagement : 166.40 cartons/h en moyenne ; médiane 168.00 ; 7.43 secondes bloquées/carton ; 56.57 mètres à vide/carton ; 0 accident(s) humain(s) ; 0 robot(s) à batterie nulle ; minimum de batterie 2.67 %.
+Suivi complémentaire : C1 206.00 cartons effectivement rangés/h ; C3 0.86 s d’attente moyenne sur 416 traitements démarrés dans la fenêtre.
+
+Différence appariée moyenne candidate−référence : +5.20 cartons/h ; IC95 approché de Student [-6.87 ; +17.27], n=6. Graines sans baisse de débit : 4/6.
+Critère de conservation : débit moyen non inférieur, blocage/carton agrégé inférieur, accidents et pannes non supérieurs, au moins quatre graines sur six sans baisse de débit, borne inférieure de l’IC95 de débit >0. Le critère débit/blocage/sécurité doit rester favorable dans la sensibilité qui remplace 107 par sa répétition. Ce critère et la séparation sélection/confirmation étaient fixés avant les essais.
+
+Définition des mécanismes :
+P : priorité NavMesh selon charge, attente sans progression et ancienneté, départage par nom. Cette priorité influence aussi l’évitement natif avec les humains ; le contrôle de sécurité humaine conserve son autorité.
+D : après huit secondes sans progrès avec un voisin proche et des directions conflictuelles, un robot cède. Sans P, le nom fixe le gagnant. Le refuge doit être accessible par un chemin complet de huit mètres au plus et compatible avec la réserve d’énergie. Le gagnant attend le retrait ; le robot qui cède garde la mission, la charge et les réservations d’étagère. Chaque phase est bornée à vingt secondes.
+R : acquisition atomique des cellules de un mètre du centre du trajet sur trois mètres ; bail de deux secondes, renouvelé. Le robot attend si le trajet demandé recoupe une réservation ou une cellule occupée par un autre robot. La cellule courante est exclue de la demande. Ce mécanisme discret ne garantit pas la séparation continue des volumes : l’évitement existant continue d’intervenir.
+
+Définition des mesures :
+C5 : vitesse réellement parcourue <0,05 m/s au-delà des deux premières secondes consécutives dans un état de déplacement. Levage, dépose, recharge et attente sans mission sont exclus. Les réservations et attentes de coordination font partie du temps bloqué lorsqu’elles respectent ce critère.
+Secondes bloquées par carton = somme des temps bloqués de la flotte dans la fenêtre / cartons effectivement expédiés. Les ratios regroupés divisent les sommes, et non les moyennes des ratios individuels. Un essai sans expédition reste dans les moyennes de débit ; son ratio individuel est non défini.
+C4 : distances à vide réellement parcourues, y compris les dégagements à vide. Les dégagements chargés restent dans la distance chargée. Les trajets supplémentaires ne sont pas retirés des KPI.
+C1 : différence du compteur existant OperatorZone.CartonsLoaded entre fin de chauffe et fin de simulation. Il s’agit du rangement réel dans une étagère, et non du nombre de cartons préparés en amont. Ce KPI est suivi passivement ; aucune stratégie spécifique de rangement n’a été modifiée.
+C3 : délai entre fin de dépose et début de traitement pour les étagères traitées dans la fenêtre. Cette cohorte exclut les étagères encore en attente à la fin ; lire ce chiffre avec le débit et les blocages.
+Les compteurs de coordination sont des diagnostics du contrôleur : une fin de session ne suffit pas à prouver un gain de production. Les détections de conflit sont comptées par robot, donc une rencontre peut figurer deux fois.
+
+Validation et provenance :
+Les trois régressions ciblées passent : priorité et exclusivité ; manœuvre réellement parcourue avec mission conservée et délai de secours ; sécurité devant un humain, arrêt à batterie vide et reprise sans chemin temporairement disponible. Les positions contrôlées des tests ne sont pas des données de performance.
+Le pilote de dix minutes est exclu du classement. Les sources sont identiques dans les 38 essais comparés. Les arrivées et l’implantation sont contrôlées par empreinte pour les comparaisons appariées. Les commandes terminées sans prélèvement, incohérences de portage et arrêts de navigation non justifiés font échouer un essai.
+Le plan initial d’une à deux heures par essai a été raccourci à la demande de l’utilisateur. Ses simulations sont conservées comme diagnostics séparés et ne participent pas au nouveau classement. Le message récapitulatif du prefab Cart manquant est accepté seulement avec le message exact du prefab connu ; les autres erreurs restent bloquantes.
+Seuls le prefab Cart manquant connu et son message récapitulatif de scène sont acceptés par le filtre de console ; les autres erreurs et les exceptions invalident un essai. Les tolérances de partition annoncées avant les essais tiennent compte des sommes séparées en float : max(0,25 m,0,05 % distance totale) et max(0,25 s,0,1 % temps bloqué).
+
+Portée :
+Six différences appariées restent un petit échantillon et l’intervalle de Student est sensible aux valeurs extrêmes. La répétition est présentée séparément ; elle ne constitue pas une septième graine indépendante. Les interactions NavMesh ne sont pas déterministes malgré une demande fixée par graine.
+Les accidents mesurés sont ceux du modèle de contact robot–humain. Ils ne constituent pas une preuve d’absence de contact entre robots. La réservation discrète et les paramètres précis testés ne représentent pas toutes les méthodes possibles de gestion du trafic.
+Le stock initial est prérempli : comparer l’expédition, le rangement effectif et le stock final avant de conclure à une capacité durable. La demande imposée de 300 cartons/h n’est pas assimilée à un débit garanti. Le dimensionnement 6 robots/9 opérateurs reste le point de comparaison, pas un optimum universel.
+Les emplacements, l’aménagement, la vitesse nominale, les rôles et les paramètres de batterie ne sont pas optimisés dans cette campagne.
